@@ -1,0 +1,680 @@
+
+import { useEffect, useState } from 'react';
+
+import {
+  ShieldCheck,
+  RefreshCw,
+  AlertCircle,
+  GraduationCap,
+  BriefcaseBusiness,
+  CheckCircle2,
+  Activity,
+  TrendingUp,
+  Info,
+  BarChart3,
+} from 'lucide-react';
+
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  LabelList,
+} from 'recharts';
+
+import { getFairness } from './api';
+
+const METRICS = [
+  {
+    key: 'accuracy',
+    title: 'Accuracy',
+    description: 'Correct predictions across groups',
+    color: '#2563eb',
+  },
+  {
+    key: 'selection_rate',
+    title: 'Selection Rate',
+    description: 'Percentage of applicants approved',
+    color: '#16a34a',
+  },
+  {
+    key: 'false_positive_rate',
+    title: 'False Positive Rate',
+    description: 'Incorrect approval rate',
+    color: '#ea580c',
+  },
+  {
+    key: 'false_negative_rate',
+    title: 'False Negative Rate',
+    description: 'Incorrect rejection rate',
+    color: '#9333ea',
+  },
+];
+
+function FairnessAnalysis() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadFairness = async () => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const response = await getFairness();
+
+      if (response.status !== 'success') {
+        throw new Error('Unable to load fairness report.');
+      }
+
+      setData(response);
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+        err.message ||
+        'Unable to connect to backend.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadFairness();
+  }, []);
+
+  const formatPercent = (value) =>
+    `${(Number(value || 0) * 100).toFixed(2)}%`;
+
+  const formatGap = (value) =>
+    `${(Number(value || 0) * 100).toFixed(2)} pp`;
+
+  const getMaximumGap = (metric) => {
+    if (!data?.fairness_summary?.length) return 0;
+
+    return Math.max(
+      ...data.fairness_summary.map(
+        (item) => Number(item.metric_gaps?.[metric] || 0)
+      )
+    );
+  };
+
+  const getLargestGap = (metric) => {
+    if (!data?.fairness_summary?.length) return null;
+
+    return data.fairness_summary.reduce((largest, item) => {
+      const value = Number(item.metric_gaps?.[metric] || 0);
+
+      if (!largest || value > largest.value) {
+        return {
+          attribute: item.sensitive_attribute,
+          value,
+        };
+      }
+
+      return largest;
+    }, null);
+  };
+
+  const getMetricData = (attribute, metric) => {
+    return (data?.group_results || [])
+      .filter((item) => item.sensitive_attribute === attribute)
+      .map((item) => ({
+        group: item.group,
+        value: Number(item[metric] || 0),
+      }));
+  };
+
+  const metricCards = [
+    {
+      title: 'Accuracy Gap',
+      value: getMaximumGap('accuracy'),
+      description: 'Difference in prediction accuracy',
+      icon: CheckCircle2,
+      color: 'blue',
+    },
+    {
+      title: 'Selection Rate Gap',
+      value: getMaximumGap('selection_rate'),
+      description: 'Difference in approval selection',
+      icon: Activity,
+      color: 'green',
+    },
+    {
+      title: 'False Positive Gap',
+      value: getMaximumGap('false_positive_rate'),
+      description: 'Difference in false approval rate',
+      icon: AlertCircle,
+      color: 'orange',
+    },
+    {
+      title: 'False Negative Gap',
+      value: getMaximumGap('false_negative_rate'),
+      description: 'Difference in false rejection rate',
+      icon: ShieldCheck,
+      color: 'purple',
+    },
+  ];
+
+  const education = (data?.group_results || []).filter(
+    (item) => item.sensitive_attribute === 'education'
+  );
+
+  const employment = (data?.group_results || []).filter(
+    (item) => item.sensitive_attribute === 'self_employed'
+  );
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <RefreshCw className="mr-3 animate-spin text-blue-600" />
+        <span className="text-gray-600">
+          Loading fairness analysis...
+        </span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-6">
+        <div className="flex items-center gap-3 text-red-700">
+          <AlertCircle size={22} />
+          <h2 className="font-semibold">
+            Fairness Report Unavailable
+          </h2>
+        </div>
+
+        <p className="mt-2 text-sm text-red-600">{error}</p>
+
+        <button
+          onClick={loadFairness}
+          className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
+        >
+          Try Again
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+
+      {/* Header */}
+      <section className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <div className="rounded-xl bg-blue-50 p-3">
+              <ShieldCheck className="text-blue-600" size={25} />
+            </div>
+
+            <div>
+              <h2 className="text-2xl font-bold text-gray-800">
+                Fairness Analysis
+              </h2>
+
+              <p className="mt-1 text-sm text-gray-500">
+                Responsible AI monitoring and group performance evaluation.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <button
+          onClick={loadFairness}
+          className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
+        >
+          <RefreshCw size={16} />
+          Refresh Report
+        </button>
+      </section>
+
+      {/* Report Status */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
+        <div className="flex items-center gap-3">
+          <div className="rounded-lg bg-white p-2">
+            <ShieldCheck className="text-blue-600" size={21} />
+          </div>
+
+          <div>
+            <h3 className="font-semibold text-gray-800">
+              Fairness Report Loaded
+            </h3>
+
+            <p className="text-xs text-gray-500">
+              Source: {data?.report || 'Fairness report'}
+            </p>
+          </div>
+        </div>
+
+        <span className="rounded-full bg-green-100 px-3 py-1.5 text-xs font-bold text-green-700">
+          <span className="mr-1">●</span>
+          Healthy
+        </span>
+      </section>
+
+      {/* KPI Cards */}
+      <section>
+        <div className="mb-4 flex items-center gap-2">
+          <BarChart3 size={19} className="text-blue-600" />
+          <h3 className="font-bold text-gray-800">
+            Fairness Overview
+          </h3>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {metricCards.map((metric) => {
+            const Icon = metric.icon;
+
+            return (
+              <div
+                key={metric.title}
+                className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+              >
+                <div className="flex items-center justify-between">
+                  <div
+                    className={`rounded-xl p-3 ${
+                      metric.color === 'blue'
+                        ? 'bg-blue-50 text-blue-600'
+                        : metric.color === 'green'
+                        ? 'bg-green-50 text-green-600'
+                        : metric.color === 'orange'
+                        ? 'bg-orange-50 text-orange-600'
+                        : 'bg-purple-50 text-purple-600'
+                    }`}
+                  >
+                    <Icon size={22} />
+                  </div>
+
+                  <span className="text-xs font-medium text-gray-400">
+                    Group Gap
+                  </span>
+                </div>
+
+                <h2 className="mt-4 text-2xl font-bold text-gray-800">
+                  {formatGap(metric.value)}
+                </h2>
+
+                <p className="mt-1 text-sm font-semibold text-gray-700">
+                  {metric.title}
+                </p>
+
+                <p className="mt-1 text-xs text-gray-500">
+                  {metric.description}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Education and Employment Group Cards */}
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="rounded-lg bg-purple-50 p-2.5">
+              <GraduationCap className="text-purple-600" size={22} />
+            </div>
+
+            <div>
+              <h3 className="font-bold text-gray-800">
+                Education Groups
+              </h3>
+              <p className="text-xs text-gray-500">
+                Graduate vs Not Graduate
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {education.map((item) => (
+              <div
+                key={item.group}
+                className="flex items-center justify-between rounded-lg bg-gray-50 p-3"
+              >
+                <span className="text-sm font-medium text-gray-700">
+                  {item.group}
+                </span>
+
+                <div className="text-right">
+                  <p className="font-bold text-gray-800">
+                    {formatPercent(item.accuracy)}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Accuracy
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="rounded-lg bg-orange-50 p-2.5">
+              <BriefcaseBusiness className="text-orange-600" size={22} />
+            </div>
+
+            <div>
+              <h3 className="font-bold text-gray-800">
+                Employment Groups
+              </h3>
+              <p className="text-xs text-gray-500">
+                Self-employed vs Not Self-employed
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {employment.map((item) => (
+              <div
+                key={item.group}
+                className="flex items-center justify-between rounded-lg bg-gray-50 p-3"
+              >
+                <span className="text-sm font-medium text-gray-700">
+                  {item.group}
+                </span>
+
+                <div className="text-right">
+                  <p className="font-bold text-gray-800">
+                    {formatPercent(item.accuracy)}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Accuracy
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+      </section>
+
+      {/* Individual Metric Charts */}
+      <section>
+        <div className="mb-4">
+          <h3 className="font-bold text-gray-800">
+            Detailed Group Performance
+          </h3>
+
+          <p className="mt-1 text-sm text-gray-500">
+            Individual metric comparisons across education and employment groups.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          {METRICS.map((metric) => {
+            const chartData = [
+              ...getMetricData('education', metric.key),
+              ...getMetricData('self_employed', metric.key),
+            ];
+
+            return (
+              <div
+                key={metric.key}
+                className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm"
+              >
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-bold text-gray-800">
+                      {metric.title}
+                    </h4>
+
+                    <p className="mt-1 text-xs text-gray-500">
+                      {metric.description}
+                    </p>
+                  </div>
+
+                  <div
+                    className="rounded-lg p-2"
+                    style={{ backgroundColor: `${metric.color}15` }}
+                  >
+                    <TrendingUp
+                      size={19}
+                      style={{ color: metric.color }}
+                    />
+                  </div>
+                </div>
+
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={chartData}
+                      margin={{
+                        top: 22,
+                        right: 12,
+                        left: 0,
+                        bottom: 5,
+                      }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke="#e9edf5"
+                      />
+
+                      <XAxis
+                        dataKey="group"
+                        tick={{ fontSize: 11 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+
+                      <YAxis
+                        domain={[0, (max) => Math.max(max * 1.2, 0.01)]}
+                        tickFormatter={(value) =>
+                          `${(value * 100).toFixed(1)}%`
+                        }
+                        tick={{ fontSize: 10 }}
+                        axisLine={false}
+                        tickLine={false}
+                        width={52}
+                      />
+
+                      <Tooltip
+                        formatter={(value) => formatPercent(value)}
+                        contentStyle={{
+                          borderRadius: '10px',
+                          border: '1px solid #e5e7eb',
+                        }}
+                      />
+
+                      <Bar
+                        dataKey="value"
+                        name={metric.title}
+                        fill={metric.color}
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={48}
+                      >
+                        <LabelList
+                          dataKey="value"
+                          position="top"
+                          formatter={(value) =>
+                            `${(value * 100).toFixed(2)}%`
+                          }
+                          style={{
+                            fontSize: 10,
+                            fill: '#475569',
+                          }}
+                        />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Group-wise Results */}
+      <section className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
+        <div className="border-b border-gray-100 p-5">
+          <h3 className="font-bold text-gray-800">
+            Group-wise Fairness Metrics
+          </h3>
+
+          <p className="mt-1 text-xs text-gray-500">
+            Detailed performance for each applicant group.
+          </p>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+              <tr>
+                <th className="px-5 py-4">Attribute</th>
+                <th className="px-5 py-4">Group</th>
+                <th className="px-5 py-4">Accuracy</th>
+                <th className="px-5 py-4">Selection Rate</th>
+                <th className="px-5 py-4">False Positive</th>
+                <th className="px-5 py-4">False Negative</th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-gray-100">
+              {data?.group_results?.map((item, index) => (
+                <tr
+                  key={`${item.sensitive_attribute}-${item.group}-${index}`}
+                  className="transition hover:bg-blue-50/40"
+                >
+                  <td className="px-5 py-4 font-semibold capitalize text-gray-700">
+                    {item.sensitive_attribute.replace('_', ' ')}
+                  </td>
+
+                  <td className="px-5 py-4 font-medium text-gray-700">
+                    {item.group}
+                  </td>
+
+                  <td className="px-5 py-4 font-semibold text-gray-800">
+                    {formatPercent(item.accuracy)}
+                  </td>
+
+                  <td className="px-5 py-4 text-gray-700">
+                    {formatPercent(item.selection_rate)}
+                  </td>
+
+                  <td className="px-5 py-4 text-gray-700">
+                    {formatPercent(item.false_positive_rate)}
+                  </td>
+
+                  <td className="px-5 py-4 text-gray-700">
+                    {formatPercent(item.false_negative_rate)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Metric Gap Comparison */}
+      <section className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+        <h3 className="font-bold text-gray-800">
+          Fairness Metric Differences
+        </h3>
+
+        <p className="mb-4 mt-1 text-xs text-gray-500">
+          Maximum absolute difference between groups for each attribute.
+        </p>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[650px] text-left text-sm">
+            <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+              <tr>
+                <th className="px-4 py-3">Attribute</th>
+                <th className="px-4 py-3">Accuracy</th>
+                <th className="px-4 py-3">Selection Rate</th>
+                <th className="px-4 py-3">False Positive</th>
+                <th className="px-4 py-3">False Negative</th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-gray-100">
+              {data?.fairness_summary?.map((item) => (
+                <tr key={item.sensitive_attribute}>
+                  <td className="px-4 py-3 font-semibold capitalize text-gray-700">
+                    {item.sensitive_attribute.replace('_', ' ')}
+                  </td>
+
+                  {METRICS.map((metric) => (
+                    <td key={metric.key} className="px-4 py-3 font-medium text-gray-700">
+                      {formatGap(item.metric_gaps?.[metric.key])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Automatic Insights */}
+      <section className="rounded-xl border border-blue-100 bg-blue-50 p-5">
+        <div className="mb-4 flex items-center gap-2">
+          <div className="rounded-lg bg-white p-2">
+            <Activity className="text-blue-600" size={21} />
+          </div>
+
+          <div>
+            <h3 className="font-bold text-gray-800">
+              Fairness Insights
+            </h3>
+
+            <p className="text-xs text-gray-500">
+              Automatically generated from the current report.
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          {METRICS.map((metric) => {
+            const largest = getLargestGap(metric.key);
+
+            return (
+              <div
+                key={metric.key}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-white p-3"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-gray-800">
+                    {metric.title}
+                  </p>
+
+                  <p className="text-xs text-gray-500">
+                    Largest observed difference:
+                    {' '}
+                    {largest?.attribute?.replace('_', ' ') || 'N/A'}
+                  </p>
+                </div>
+
+                <span className="rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-bold text-blue-700">
+                  {formatGap(largest?.value || 0)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 flex items-start gap-2 rounded-lg bg-white p-3">
+          <Info className="mt-0.5 shrink-0 text-blue-600" size={18} />
+
+          <p className="text-xs leading-5 text-gray-600">
+            These results are descriptive comparisons of model performance.
+            A small group gap does not by itself prove fairness. A complete
+            assessment should also consider group sample sizes, data quality,
+            context, and appropriate fairness criteria.
+          </p>
+        </div>
+      </section>
+
+    </div>
+  );
+}
+
+export default FairnessAnalysis;

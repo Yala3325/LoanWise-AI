@@ -1,0 +1,14 @@
+Feature_Condition,LIME_Weight,Impact
+598.00 < numeric__cibil_score <= 749.00,0.4434829325002508,Supports Approval
+numeric__loan_term <= 6.00,0.14803892896794477,Supports Approval
+numeric__loan_amount > 21300000.00,0.04808742184369366,Supports Approval
+numeric__income_annum > 7400000.00,-0.01986733745347643,Supports Rejection
+0.00 < categorical__education_Not Graduate <= 1.00,0.016958915071257352,Supports Approval
+14600000.00 < numeric__luxury_assets_value <= 21600000.00,0.005757526729554296,Supports Approval
+0.00 < categorical__self_employed_Yes <= 1.00,-0.005174152978304269,Supports Rejection
+categorical__education_Graduate <= 0.00,0.004260775814091251,Supports Approval
+numeric__residential_assets_value <= 2200000.00,-0.0037302006667555266,Supports Rejection
+4500000.00 < numeric__bank_asset_value <= 7000000.00,0.003331936672479071,Supports Approval
+categorical__self_employed_No <= 0.00,0.0028996271250812376,Supports Approval
+1.00 < numeric__no_of_dependents <= 3.00,0.0023307688963884027,Supports Approval
+1300000.00 < numeric__commercial_assets_value <= 3700000.00,0.0015381887150332251,Supports Approval

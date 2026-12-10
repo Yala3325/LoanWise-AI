@@ -1,0 +1,14 @@
+Feature,Feature_Value,SHAP_Value,Impact
+categorical__education_Graduate,0.0,4.961096438197351e-05,Supports Approval
+categorical__education_Not Graduate,1.0,0.00042201390097466044,Supports Approval
+categorical__self_employed_No,0.0,6.474256529657326e-05,Supports Approval
+categorical__self_employed_Yes,1.0,0.00019242569757861673,Supports Approval
+numeric__no_of_dependents,3.0,-0.0007769191101537523,Supports Rejection
+numeric__income_annum,8300000.0,-0.003406622855029631,Supports Rejection
+numeric__loan_amount,31400000.0,-0.002294368436242612,Supports Rejection
+numeric__loan_term,6.0,-0.021562206773385786,Supports Rejection
+numeric__cibil_score,674.0,0.3538254222531422,Supports Approval
+numeric__residential_assets_value,1000000.0,-0.0036403369329929118,Supports Rejection
+numeric__commercial_assets_value,1600000.0,-0.0093651634033123,Supports Rejection
+numeric__luxury_assets_value,17200000.0,0.002105779158322208,Supports Approval
+numeric__bank_asset_value,6100000.0,0.0006497122478310937,Supports Approval
