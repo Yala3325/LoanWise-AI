@@ -34,12 +34,18 @@ const resolveApiBaseUrl = () => {
     const isLocalHost =
       currentHost === 'localhost' || currentHost === '127.0.0.1';
 
+    // On Vercel, use same-origin /api rewrite proxy so HttpOnly auth and CSRF cookies
+    // remain first-party (not blocked as third-party cookies by browsers).
+    if (!isLocalHost && currentHost.endsWith('.vercel.app')) {
+      return '/api';
+    }
+
     if (!configured) {
       if (isLocalHost) {
         return `${window.location.protocol}//${currentHost}:8000`;
       }
       if (import.meta.env.PROD) {
-        return 'https://loanwise-ai-backend-an95.onrender.com';
+        return '/api';
       }
     }
 
@@ -60,12 +66,7 @@ const resolveApiBaseUrl = () => {
     }
   }
 
-  return (
-    configured ||
-    (import.meta.env.PROD
-      ? 'https://loanwise-ai-backend-an95.onrender.com'
-      : 'http://localhost:8000')
-  );
+  return configured || (import.meta.env.PROD ? '/api' : 'http://localhost:8000');
 };
 
 const api = axios.create({
