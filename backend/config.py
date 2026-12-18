@@ -73,7 +73,7 @@ class Settings:
 
         # Frontend & CORS configuration
         default_frontend_url = (
-            "https://loanwise-ai-frontend.vercel.app"
+            "https://loanwise-xai.vercel.app"
             if self.IS_PRODUCTION
             else "http://localhost:5173"
         )
@@ -83,6 +83,7 @@ class Settings:
 
         default_origins = [
             self.FRONTEND_URL,
+            "https://loanwise-xai.vercel.app",
             "https://loanwise-ai-frontend.vercel.app",
             "http://localhost:5173",
             "http://127.0.0.1:5173",
