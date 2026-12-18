@@ -1,4 +1,6 @@
 
+import json
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import joblib
@@ -9,11 +11,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from backend.auth.admin_router import router as admin_router
+from backend.auth.dependencies import get_current_user, require_csrf
+from backend.auth.router import router as auth_router
+from backend.config import settings
 from backend.explanation_service import explain_loan
+from backend.ml.preprocessing import evaluate_prediction_reliability
+from backend.ml.registry import load_active_model_bundle
+from backend.seed_admin import ensure_initial_admin
 
 from backend.database import (
     PredictionHistory,
+    PredictionOwnership,
     SessionLocal,
+    User,
+    create_database,
     get_db,
     IS_POSTGRESQL,
 )
@@ -31,29 +43,27 @@ REPORT_DIR = BASE_DIR / "reports"
 
 
 # ==========================================
-# LOAD CATBOOST MODEL AND PREPROCESSOR
+# LOAD ACTIVE VERSIONED MODEL & PREPROCESSOR
 # ==========================================
 
-model_path = MODEL_DIR / "catboost.joblib"
-preprocessor_path = MODEL_DIR / "preprocessor.joblib"
-
-if not model_path.exists():
-    raise FileNotFoundError(
-        f"CatBoost model not found: {model_path}"
-    )
-
-if not preprocessor_path.exists():
-    raise FileNotFoundError(
-        f"Preprocessor not found: {preprocessor_path}"
-    )
-
-model = joblib.load(model_path)
-preprocessor = joblib.load(preprocessor_path)
+model, preprocessor, model_meta, reference_stats = load_active_model_bundle()
+ACTIVE_MODEL_NAME = model_meta.get("model_name", "CatBoost")
+ACTIVE_MODEL_VERSION = model_meta.get("version", "v1.0.0")
+ACTIVE_FEATURE_NAMES = model_meta.get("feature_names") or list(
+    preprocessor.get_feature_names_out()
+)
 
 
 # ==========================================
 # FASTAPI APPLICATION
 # ==========================================
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    create_database()
+    ensure_initial_admin()
+    yield
+
 
 app = FastAPI(
     title="Loan Approval XAI API",
@@ -61,7 +71,8 @@ app = FastAPI(
         "Explainable AI Loan Approval "
         "Decision Support System using CatBoost, SHAP, LIME and Fairlearn"
     ),
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 
@@ -71,11 +82,14 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
 )
+
+app.include_router(auth_router)
+app.include_router(admin_router)
 
 
 # ==========================================
@@ -129,11 +143,9 @@ def prepare_input(data):
 
     processed = preprocessor.transform(input_df)
 
-    feature_names = preprocessor.get_feature_names_out()
-
     processed_df = pd.DataFrame(
         processed,
-        columns=feature_names
+        columns=ACTIVE_FEATURE_NAMES
     )
 
     return processed_df
@@ -143,7 +155,7 @@ def prepare_input(data):
 # SAVE PREDICTION TO DATABASE
 # ==========================================
 
-def save_prediction(data, prediction, probabilities):
+def save_prediction(data, prediction, probabilities, user_id=None):
 
     db = SessionLocal()
 
@@ -170,10 +182,19 @@ def save_prediction(data, prediction, probabilities):
             rejection_probability=round(
                 float(probabilities[0]) * 100, 2
             ),
-            model_name="CatBoost"
+            model_name=ACTIVE_MODEL_NAME
         )
 
         db.add(record)
+        db.flush()
+
+        if user_id is not None:
+            ownership = PredictionOwnership(
+                prediction_id=record.id,
+                user_id=user_id,
+            )
+            db.add(ownership)
+
         db.commit()
         db.refresh(record)
 
@@ -227,7 +248,8 @@ def home():
     return {
         "message": "Loan Approval XAI API is running",
         "version": "1.0.0",
-        "model": "CatBoost"
+        "model": ACTIVE_MODEL_NAME,
+        "model_version": ACTIVE_MODEL_VERSION,
     }
 
 
@@ -240,7 +262,8 @@ def health():
 
     return {
         "status": "healthy",
-        "model": "CatBoost",
+        "model": ACTIVE_MODEL_NAME,
+        "model_version": ACTIVE_MODEL_VERSION,
         "database": (
             "PostgreSQL" if IS_POSTGRESQL else "SQLite"
         )
@@ -252,7 +275,11 @@ def health():
 # ==========================================
 
 @app.post("/predict")
-def predict_loan(application: LoanApplication):
+def predict_loan(
+    application: LoanApplication,
+    _: None = Depends(require_csrf),
+    current_user: User = Depends(get_current_user),
+):
 
     try:
 
@@ -262,18 +289,23 @@ def predict_loan(application: LoanApplication):
 
         processed_df = prepare_input(data)
 
-        prediction = int(
-            model.predict(processed_df)[0]
-        )
-
         probabilities = model.predict_proba(
             processed_df
         )[0]
 
+        prediction = 1 if float(probabilities[1]) >= 0.5 else 0
+
+        reliability = evaluate_prediction_reliability(
+            data,
+            float(probabilities[1]),
+            reference_stats=reference_stats,
+        )
+
         history_id = save_prediction(
             data,
             prediction,
-            probabilities
+            probabilities,
+            user_id=current_user.id,
         )
 
         return {
@@ -286,7 +318,14 @@ def predict_loan(application: LoanApplication):
             "rejection_probability": round(
                 float(probabilities[0]) * 100, 2
             ),
-            "model": "CatBoost",
+            "model": ACTIVE_MODEL_NAME,
+            "model_version": ACTIVE_MODEL_VERSION,
+            "decision_status": reliability["decision_status"],
+            "requires_manual_review": reliability["requires_manual_review"],
+            "confidence_level": reliability["confidence_level"],
+            "review_reasons": reliability["review_reasons"],
+            "affordability_metrics": reliability["affordability_metrics"],
+            "disclaimer": reliability["disclaimer"],
             "history_id": history_id,
             "message": "Prediction saved successfully"
         }
@@ -307,7 +346,11 @@ def predict_loan(application: LoanApplication):
 # ==========================================
 
 @app.post("/explain")
-def explain_prediction(application: LoanApplication):
+def explain_prediction(
+    application: LoanApplication,
+    _: None = Depends(require_csrf),
+    current_user: User = Depends(get_current_user),
+):
 
     try:
 
@@ -322,18 +365,23 @@ def explain_prediction(application: LoanApplication):
             processed_df
         )
 
-        prediction = int(
-            model.predict(processed_df)[0]
-        )
-
         probabilities = model.predict_proba(
             processed_df
         )[0]
 
+        prediction = 1 if float(probabilities[1]) >= 0.5 else 0
+
+        reliability = evaluate_prediction_reliability(
+            data,
+            float(probabilities[1]),
+            reference_stats=reference_stats,
+        )
+
         history_id = save_prediction(
             data,
             prediction,
-            probabilities
+            probabilities,
+            user_id=current_user.id,
         )
 
         return {
@@ -346,7 +394,14 @@ def explain_prediction(application: LoanApplication):
             "rejection_probability": round(
                 float(probabilities[0]) * 100, 2
             ),
-            "model": "CatBoost",
+            "model": ACTIVE_MODEL_NAME,
+            "model_version": ACTIVE_MODEL_VERSION,
+            "decision_status": reliability["decision_status"],
+            "requires_manual_review": reliability["requires_manual_review"],
+            "confidence_level": reliability["confidence_level"],
+            "review_reasons": reliability["review_reasons"],
+            "affordability_metrics": reliability["affordability_metrics"],
+            "disclaimer": reliability["disclaimer"],
             "history_id": history_id,
             "message": "Prediction and explanation saved successfully",
             "explanation": explanation
@@ -370,13 +425,21 @@ def explain_prediction(application: LoanApplication):
 @app.get("/history")
 def get_prediction_history(
     limit: int = Query(default=100, ge=1, le=500),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
 
     try:
 
+        query = db.query(PredictionHistory)
+        if current_user.role != "admin":
+            query = query.join(
+                PredictionOwnership,
+                PredictionOwnership.prediction_id == PredictionHistory.id,
+            ).filter(PredictionOwnership.user_id == current_user.id)
+
         records = (
-            db.query(PredictionHistory)
+            query
             .order_by(
                 PredictionHistory.created_at.desc(),
                 PredictionHistory.id.desc()
@@ -408,6 +471,7 @@ def get_prediction_history(
 @app.get("/history/{history_id}")
 def get_prediction_by_id(
     history_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
 
@@ -424,6 +488,21 @@ def get_prediction_by_id(
             detail="Prediction history record not found"
         )
 
+    if current_user.role != "admin":
+        ownership = (
+            db.query(PredictionOwnership)
+            .filter(
+                PredictionOwnership.prediction_id == history_id,
+                PredictionOwnership.user_id == current_user.id,
+            )
+            .first()
+        )
+        if ownership is None:
+            raise HTTPException(
+                status_code=403,
+                detail="You do not have permission to access this prediction record."
+            )
+
     return format_history_record(record)
 
 
@@ -432,7 +511,10 @@ def get_prediction_by_id(
 # ==========================================
 
 @app.get("/analytics")
-def analytics(db: Session = Depends(get_db)):
+def analytics(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
 
     try:
 
@@ -458,13 +540,18 @@ def analytics(db: Session = Depends(get_db)):
             + (y_test == 0).sum()
         )
 
-        # Live database prediction statistics
-        total_predictions = (
-            db.query(PredictionHistory).count()
-        )
+        # Live database prediction statistics (scoped by user role)
+        live_query = db.query(PredictionHistory)
+        if current_user.role != "admin":
+            live_query = live_query.join(
+                PredictionOwnership,
+                PredictionOwnership.prediction_id == PredictionHistory.id,
+            ).filter(PredictionOwnership.user_id == current_user.id)
+
+        total_predictions = live_query.count()
 
         approved_predictions = (
-            db.query(PredictionHistory)
+            live_query
             .filter(
                 PredictionHistory.prediction == "Approved"
             )
@@ -472,7 +559,7 @@ def analytics(db: Session = Depends(get_db)):
         )
 
         rejected_predictions = (
-            db.query(PredictionHistory)
+            live_query
             .filter(
                 PredictionHistory.prediction == "Rejected"
             )
@@ -498,7 +585,7 @@ def analytics(db: Session = Depends(get_db)):
 
         # Get latest five predictions
         recent_records = (
-            db.query(PredictionHistory)
+            live_query
             .order_by(
                 PredictionHistory.created_at.desc(),
                 PredictionHistory.id.desc()
@@ -522,6 +609,48 @@ def analytics(db: Session = Depends(get_db)):
             for record in recent_records
         ]
 
+        # Load Model 2.0 dataset expansion & training metadata if available
+        quality_report_path = REPORT_DIR / "dataset_quality_report.json"
+        training_summary_path = REPORT_DIR / "training_summary.json"
+
+        original_records = training_records + testing_records
+        synthetic_records = 0
+        combined_records = original_records
+        dataset_version = "original_v1"
+        selected_regime = "original_only"
+
+        if quality_report_path.exists():
+            try:
+                quality_data = json.loads(
+                    quality_report_path.read_text(encoding="utf-8")
+                )
+                original_records = int(
+                    quality_data.get("original_records_in_combined", original_records)
+                )
+                synthetic_records = int(
+                    quality_data.get("synthetic_records_in_combined", 0)
+                )
+                combined_records = int(
+                    quality_data.get("combined_total_records", original_records)
+                )
+                dataset_version = "combined_50k_v2"
+            except Exception:
+                pass
+
+        if training_summary_path.exists():
+            try:
+                summary_data = json.loads(
+                    training_summary_path.read_text(encoding="utf-8")
+                )
+                selected_regime = summary_data.get(
+                    "selected_regime", selected_regime
+                )
+                dataset_version = summary_data.get(
+                    "dataset_version", dataset_version
+                )
+            except Exception:
+                pass
+
         return {
 
             "dataset_statistics": {
@@ -531,7 +660,12 @@ def analytics(db: Session = Depends(get_db)):
                     training_records + testing_records
                 ),
                 "approved_records": dataset_approved,
-                "rejected_records": dataset_rejected
+                "rejected_records": dataset_rejected,
+                "original_records": original_records,
+                "synthetic_records": synthetic_records,
+                "combined_records": combined_records,
+                "dataset_version": dataset_version,
+                "selected_regime": selected_regime,
             },
 
             "live_prediction_statistics": {
@@ -559,7 +693,7 @@ def analytics(db: Session = Depends(get_db)):
 # ==========================================
 
 @app.get("/fairness")
-def fairness_analysis():
+def fairness_analysis(_: User = Depends(get_current_user)):
 
     try:
 

@@ -1,0 +1,64 @@
+{
+  "active_version": "v2.0.0",
+  "rollback_version": "v1.0.0",
+  "updated_at": "2026-12-18T12:00:39.238790+00:00",
+  "versions": {
+    "v1.0.0": {
+      "path": "models/v1_legacy",
+      "model_name": "CatBoost (Legacy v1)",
+      "status": "rollback_standby"
+    },
+    "v2.0.0": {
+      "path": "models/v2_0_0",
+      "model_name": "Decision Tree",
+      "dataset_version": "combined_50k_v2",
+      "selected_regime": "original_only",
+      "calibrated": true,
+      "validation_metrics": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "specificity": 1.0,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.0,
+        "brier_score": 5e-06,
+        "confusion_matrix": [
+          [
+            258,
+            0
+          ],
+          [
+            0,
+            425
+          ]
+        ]
+      },
+      "test_metrics": {
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "specificity": 1.0,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.0,
+        "brier_score": 0.0,
+        "confusion_matrix": [
+          [
+            323,
+            0
+          ],
+          [
+            0,
+            531
+          ]
+        ]
+      },
+      "status": "active"
+    }
+  }
+}

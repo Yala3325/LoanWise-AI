@@ -1,14 +1,21 @@
 Feature,Feature_Value,SHAP_Value,Impact
-categorical__education_Graduate,0.0,4.961096438197351e-05,Supports Approval
-categorical__education_Not Graduate,1.0,0.00042201390097466044,Supports Approval
-categorical__self_employed_No,0.0,6.474256529657326e-05,Supports Approval
-categorical__self_employed_Yes,1.0,0.00019242569757861673,Supports Approval
-numeric__no_of_dependents,3.0,-0.0007769191101537523,Supports Rejection
-numeric__income_annum,8300000.0,-0.003406622855029631,Supports Rejection
-numeric__loan_amount,31400000.0,-0.002294368436242612,Supports Rejection
-numeric__loan_term,6.0,-0.021562206773385786,Supports Rejection
-numeric__cibil_score,674.0,0.3538254222531422,Supports Approval
-numeric__residential_assets_value,1000000.0,-0.0036403369329929118,Supports Rejection
-numeric__commercial_assets_value,1600000.0,-0.0093651634033123,Supports Rejection
-numeric__luxury_assets_value,17200000.0,0.002105779158322208,Supports Approval
-numeric__bank_asset_value,6100000.0,0.0006497122478310937,Supports Approval
+categorical__education_Graduate,1.0,0.0,Supports Rejection
+categorical__education_Not Graduate,0.0,0.0,Supports Rejection
+categorical__self_employed_No,1.0,0.0,Supports Rejection
+categorical__self_employed_Yes,0.0,0.0,Supports Rejection
+numeric__no_of_dependents,3.0,0.0,Supports Rejection
+numeric__income_annum,8000000.0,0.0,Supports Rejection
+numeric__loan_amount,26200000.0,0.0,Supports Rejection
+numeric__loan_term,16.0,0.0,Supports Rejection
+numeric__cibil_score,890.0,0.5072231405166782,Supports Approval
+numeric__residential_assets_value,15800000.0,0.0,Supports Rejection
+numeric__commercial_assets_value,4300000.0,0.0,Supports Rejection
+numeric__luxury_assets_value,25000000.0,0.0,Supports Rejection
+numeric__bank_asset_value,4000000.0,0.0,Supports Rejection
+numeric__total_assets,49100000.0,0.0,Supports Rejection
+numeric__loan_to_income,3.275,0.008380642612460609,Supports Approval
+numeric__estimated_annual_emi,3191127.2025177986,0.0,Supports Rejection
+numeric__emi_to_income,0.39889090031472485,-0.021293382872137296,Supports Rejection
+numeric__assets_to_loan,1.8740458015267176,0.00568959974301969,Supports Approval
+numeric__liquid_assets_to_loan,0.15267175572519084,0.0,Supports Rejection
+numeric__income_per_dependent,2000000.0,0.0,Supports Rejection

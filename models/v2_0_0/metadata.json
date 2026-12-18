@@ -1,0 +1,119 @@
+{
+  "model_version": "v2.0.0",
+  "trained_at": "2026-12-18T12:00:38.159868+00:00",
+  "dataset_version": "combined_50k_v2",
+  "lightgbm_available": false,
+  "selected_model": "Decision Tree",
+  "selected_regime": "original_only",
+  "calibrated": true,
+  "catboost_tuning": null,
+  "validation_metrics": {
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "roc_auc": 1.0,
+    "pr_auc": 1.0,
+    "specificity": 1.0,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 0.0,
+    "brier_score": 5e-06,
+    "confusion_matrix": [
+      [
+        258,
+        0
+      ],
+      [
+        0,
+        425
+      ]
+    ]
+  },
+  "test_metrics": {
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "roc_auc": 1.0,
+    "pr_auc": 1.0,
+    "specificity": 1.0,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 0.0,
+    "brier_score": 0.0,
+    "confusion_matrix": [
+      [
+        323,
+        0
+      ],
+      [
+        0,
+        531
+      ]
+    ]
+  },
+  "original_baseline_best": {
+    "Dataset_Regime": "original_only",
+    "Synthetic_Proportion": 0.0,
+    "Train_Rows": 2732,
+    "Model": "Decision Tree",
+    "Calibrated": true,
+    "Val_Accuracy": 1.0,
+    "Val_F1": 1.0,
+    "Val_ROC_AUC": 1.0,
+    "Val_Brier": 5e-06,
+    "Accuracy": 1.0,
+    "Precision": 1.0,
+    "Recall": 1.0,
+    "F1_Score": 1.0,
+    "ROC_AUC": 1.0,
+    "PR_AUC": 1.0,
+    "Specificity": 1.0,
+    "FPR": 0.0,
+    "FNR": 0.0,
+    "Brier_Score": 0.0
+  },
+  "synthetic_augmented_best": {
+    "Dataset_Regime": "real_plus_25pct_synthetic",
+    "Synthetic_Proportion": 0.25,
+    "Train_Rows": 14165,
+    "Model": "XGBoost",
+    "Calibrated": true,
+    "Val_Accuracy": 0.983895,
+    "Val_F1": 0.987044,
+    "Val_ROC_AUC": 0.997948,
+    "Val_Brier": 0.015251,
+    "Accuracy": 0.987119,
+    "Precision": 0.985075,
+    "Recall": 0.99435,
+    "F1_Score": 0.989691,
+    "ROC_AUC": 0.998916,
+    "PR_AUC": 0.999329,
+    "Specificity": 0.975232,
+    "FPR": 0.024768,
+    "FNR": 0.00565,
+    "Brier_Score": 0.010998
+  },
+  "synthetic_improved_generalization": false,
+  "feature_names": [
+    "categorical__education_Graduate",
+    "categorical__education_Not Graduate",
+    "categorical__self_employed_No",
+    "categorical__self_employed_Yes",
+    "numeric__no_of_dependents",
+    "numeric__income_annum",
+    "numeric__loan_amount",
+    "numeric__loan_term",
+    "numeric__cibil_score",
+    "numeric__residential_assets_value",
+    "numeric__commercial_assets_value",
+    "numeric__luxury_assets_value",
+    "numeric__bank_asset_value",
+    "numeric__total_assets",
+    "numeric__loan_to_income",
+    "numeric__estimated_annual_emi",
+    "numeric__emi_to_income",
+    "numeric__assets_to_loan",
+    "numeric__liquid_assets_to_loan",
+    "numeric__income_per_dependent"
+  ]
+}

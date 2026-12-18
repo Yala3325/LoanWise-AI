@@ -1,5 +1,12 @@
-
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 
 import {
   LayoutDashboard,
@@ -7,7 +14,6 @@ import {
   History,
   ShieldCheck,
   Settings,
-  Bell,
   Menu,
   X,
   ArrowUpRight,
@@ -22,12 +28,14 @@ import {
   SlidersHorizontal,
   Info,
   Cpu,
+  LogOut,
+  UserCog,
 } from 'lucide-react';
 
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   Tooltip,
@@ -35,26 +43,68 @@ import {
 } from 'recharts';
 
 import { getAnalytics, checkBackend } from './api';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { ProtectedRoute } from './components/ProtectedRoute';
 import NewApplication from './NewApplication';
 import PredictionHistory from './PredictionHistory';
 import FairnessAnalysis from './FairnessAnalysis';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
+import AdminUsersPage from './pages/AdminUsersPage';
 
-const navigation = [
-  { name: 'Dashboard', icon: LayoutDashboard },
-  { name: 'New Application', icon: FileText },
-  { name: 'Prediction History', icon: History },
-  { name: 'Fairness Analysis', icon: ShieldCheck },
-];
+function PublicOnlyRoute({ children }) {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) {
+    return null;
+  }
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
 
-function App() {
-  const [activePage, setActivePage] = useState('Dashboard');
+function getInitials(fullName = '') {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'LW';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function WorkspaceShell() {
+  const { user, isAdmin, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const [analytics, setAnalytics] = useState(null);
+  const [healthInfo, setHealthInfo] = useState(null);
   const [backendStatus, setBackendStatus] = useState('Checking');
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
 
-  const loadDashboard = async () => {
+  const navigation = [
+    { name: 'Dashboard', path: '/', icon: LayoutDashboard },
+    { name: 'New Application', path: '/apply', icon: FileText },
+    { name: 'Prediction History', path: '/history', icon: History },
+    { name: 'Fairness Analysis', path: '/fairness', icon: ShieldCheck },
+    ...(isAdmin ? [{ name: 'User Management', path: '/admin', icon: UserCog }] : []),
+  ];
+
+  const getActivePageName = () => {
+    if (location.pathname === '/apply') return 'New Application';
+    if (location.pathname === '/history') return 'Prediction History';
+    if (location.pathname === '/fairness') return 'Fairness Analysis';
+    if (location.pathname === '/settings') return 'Settings';
+    if (location.pathname === '/admin') return 'User Management';
+    return 'Dashboard';
+  };
+
+  const activePage = getActivePageName();
+
+  const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError('');
 
@@ -65,45 +115,62 @@ function App() {
       ]);
 
       setAnalytics(analyticsData);
+      setHealthInfo(healthData);
       setBackendStatus(healthData.status || 'Connected');
     } catch (err) {
       setBackendStatus('Disconnected');
       setError(
         err.response?.data?.detail ||
-        'Unable to connect to the backend. Please check whether FastAPI is running.'
+          'Unable to connect to the backend. Please check whether FastAPI is running.'
       );
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadDashboard();
-  }, []);
+  }, [loadDashboard]);
 
-  const stats = analytics?.dataset_statistics;
-  const live = analytics?.live_prediction_statistics;
-
-  const chartData = [
-    {
-      name: 'Dataset',
-      approved: stats?.approved_records || 0,
-      rejected: stats?.rejected_records || 0,
-    },
-  ];
-
-  const handleNavigation = (name) => {
-    setActivePage(name);
+  const handleNavigation = (path) => {
+    navigate(path);
     setSidebarOpen(false);
-
-    if (name === 'Dashboard' || name === 'Settings') {
+    if (path === '/' || path === '/settings') {
       loadDashboard();
     }
   };
 
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  const stats = analytics?.dataset_statistics;
+  const live = analytics?.live_prediction_statistics;
+  const recentPredictions = analytics?.recent_predictions || [];
+
+  const chartData = [
+    {
+      name: 'Training Dataset',
+      approved: stats?.approved_records || 0,
+      rejected: stats?.rejected_records || 0,
+    },
+    {
+      name: 'Live Applications',
+      approved: live?.approved_predictions || 0,
+      rejected: live?.rejected_predictions || 0,
+    },
+  ];
+
+  const initials = getInitials(user?.full_name);
+
   return (
     <div className="app-shell">
-
       {sidebarOpen && (
         <div
           className="sidebar-overlay"
@@ -112,14 +179,15 @@ function App() {
       )}
 
       <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
-
         <div className="brand">
           <div className="brand-icon">
-            <BrainCircuit size={25} />
+            <BrainCircuit size={23} />
           </div>
 
           <div>
-            <h2>LoanWise<span>AI</span></h2>
+            <h2>
+              LoanWise<span>AI</span>
+            </h2>
             <p>INTELLIGENT DECISION SYSTEM</p>
           </div>
 
@@ -137,73 +205,77 @@ function App() {
 
           {navigation.map((item) => {
             const Icon = item.icon;
+            const isActive = activePage === item.name;
 
             return (
               <button
                 key={item.name}
-                className={`nav-item ${
-                  activePage === item.name ? 'active' : ''
-                }`}
-                onClick={() => handleNavigation(item.name)}
+                className={`nav-item ${isActive ? 'active' : ''}`}
+                onClick={() => handleNavigation(item.path)}
               >
-                <Icon size={19} />
+                <Icon size={18} />
                 <span>{item.name}</span>
 
-                {activePage === item.name && (
-                  <span className="active-dot" />
-                )}
+                {isActive && <span className="active-dot" />}
               </button>
             );
           })}
         </div>
 
         <div className="sidebar-bottom">
-
           <div className="model-card">
             <div className="model-card-icon">
-              <BrainCircuit size={19} />
+              <BrainCircuit size={18} />
             </div>
 
             <div>
               <strong>AI Model Active</strong>
-              <p>CatBoost Classifier</p>
+              <p>
+                {healthInfo?.model || 'CatBoost'}
+                {healthInfo?.model_version ? ` (${healthInfo.model_version})` : ''}
+              </p>
             </div>
 
             <span className="status-dot" />
           </div>
 
           <button
-            className={`nav-item ${
-              activePage === 'Settings' ? 'active' : ''
-            }`}
-            onClick={() => handleNavigation('Settings')}
+            className={`nav-item ${activePage === 'Settings' ? 'active' : ''}`}
+            onClick={() => handleNavigation('/settings')}
           >
-            <Settings size={19} />
+            <Settings size={18} />
             <span>Settings</span>
 
-            {activePage === 'Settings' && (
-              <span className="active-dot" />
-            )}
+            {activePage === 'Settings' && <span className="active-dot" />}
           </button>
 
           <div className="profile">
-            <div className="avatar">LW</div>
+            <div className="avatar">{initials}</div>
 
-            <div>
-              <strong>Loan Administrator</strong>
-              <p>Administrator</p>
+            <div className="min-w-0 flex-1">
+              <strong className="truncate">{user?.full_name || 'User'}</strong>
+              <p className="truncate">
+                {isAdmin ? 'Admin' : 'Normal User'}
+              </p>
             </div>
-          </div>
 
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className="rounded-lg border border-[#F3E4D5] bg-[#FFFFFF] p-2 text-[#777777] transition hover:border-[#F4A261] hover:bg-[#FFF5EB] hover:text-[#333333]"
+            >
+              <LogOut size={15} className="text-[#F4A261]" />
+            </button>
+          </div>
         </div>
       </aside>
 
       <main className="main-content">
-
         <header className="topbar">
-
           <div className="topbar-left">
-
             <button
               className="menu-button"
               onClick={() => setSidebarOpen(true)}
@@ -213,503 +285,465 @@ function App() {
             </button>
 
             <div>
-              <p className="breadcrumb">
-                Workspace / {activePage}
-              </p>
+              <p className="breadcrumb">Workspace / {activePage}</p>
               <h1>{activePage}</h1>
             </div>
-
           </div>
 
           <div className="topbar-actions">
-
             <div
               className={`connection-status ${
                 backendStatus === 'Disconnected' ? 'offline' : ''
               }`}
             >
               <span className="status-dot" />
-
-              {backendStatus === 'Checking'
-                ? 'Connecting'
-                : backendStatus}
+              {backendStatus === 'Checking' ? 'Connecting' : backendStatus}
             </div>
 
+            <span className="hidden sm:inline-flex items-center rounded-full border border-[#F3E4D5] bg-[#FCE8D5] px-3 py-1 text-[11px] font-bold text-[#333333]">
+              {isAdmin ? 'Admin' : 'User'}
+            </span>
+
             <button
-              className="icon-button"
-              aria-label="Notifications"
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#333333] transition hover:border-[#F4A261] hover:bg-[#FFF5EB]"
             >
-              <Bell size={19} />
+              <LogOut size={14} className="text-[#F4A261]" />
+              <span className="hidden sm:inline">Sign Out</span>
             </button>
 
-            <div className="top-avatar">LW</div>
-
+            <div className="top-avatar" title={user?.email}>
+              {initials}
+            </div>
           </div>
         </header>
 
         <div className="page-content">
-
-          {activePage === 'Dashboard' ? (
-
-            <>
-
-              <section className="welcome-section">
-
-                <div>
-                  <p className="eyebrow">OVERVIEW</p>
-                  <h2>Welcome to LoanWise AI</h2>
-                  <p>
-                    Intelligent, explainable loan approval decision support.
-                  </p>
-                </div>
-
-                <button
-                  className="refresh-button"
-                  onClick={loadDashboard}
-                  disabled={loading}
-                >
-                  <RefreshCw
-                    size={16}
-                    className={loading ? 'spin' : ''}
-                  />
-                  Refresh Data
-                </button>
-
-              </section>
-
-              {error && (
-                <div className="error-banner">
-                  <XCircle size={19} />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              <section className="stats-grid">
-
-                <StatCard
-                  title="Total Dataset Records"
-                  value={stats?.total_records}
-                  subtitle="Available training and testing records"
-                  icon={Users}
-                  color="blue"
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <DashboardView
+                  user={user}
+                  isAdmin={isAdmin}
                   loading={loading}
+                  error={error}
+                  stats={stats}
+                  live={live}
+                  healthInfo={healthInfo}
+                  recentPredictions={recentPredictions}
+                  chartData={chartData}
+                  onRefresh={loadDashboard}
+                  onNavigate={handleNavigation}
                 />
-
-                <StatCard
-                  title="Approved in Dataset"
-                  value={stats?.approved_records}
-                  subtitle="Historical approved records"
-                  icon={CheckCircle2}
-                  color="green"
-                  loading={loading}
-                />
-
-                <StatCard
-                  title="Rejected in Dataset"
-                  value={stats?.rejected_records}
-                  subtitle="Historical rejected records"
-                  icon={XCircle}
-                  color="red"
-                  loading={loading}
-                />
-
-                <StatCard
-                  title="Live Predictions"
-                  value={live?.total_predictions}
-                  subtitle="Applications evaluated by the system"
-                  icon={Activity}
-                  color="purple"
-                  loading={loading}
-                />
-
-              </section>
-
-              <section className="dashboard-grid">
-
-                <div className="panel chart-panel">
-
-                  <div className="panel-heading">
-
-                    <div>
-                      <h3>Dataset Approval Overview</h3>
-                      <p>
-                        Approved and rejected records in the dataset
-                      </p>
-                    </div>
-
-                    <span className="panel-icon">
-                      <Activity size={18} />
-                    </span>
-
-                  </div>
-
-                  <div className="chart-container">
-
-                    {loading ? (
-
-                      <div className="empty-state">
-                        Loading chart...
-                      </div>
-
-                    ) : (
-
-                      <ResponsiveContainer width="100%" height="100%">
-
-                        <AreaChart data={chartData}>
-
-                          <defs>
-
-                            <linearGradient
-                              id="approvedGradient"
-                              x1="0"
-                              y1="0"
-                              x2="0"
-                              y2="1"
-                            >
-                              <stop
-                                offset="0%"
-                                stopColor="#2563eb"
-                                stopOpacity={0.25}
-                              />
-                              <stop
-                                offset="95%"
-                                stopColor="#2563eb"
-                                stopOpacity={0}
-                              />
-                            </linearGradient>
-
-                            <linearGradient
-                              id="rejectedGradient"
-                              x1="0"
-                              y1="0"
-                              x2="0"
-                              y2="1"
-                            >
-                              <stop
-                                offset="0%"
-                                stopColor="#f97316"
-                                stopOpacity={0.2}
-                              />
-                              <stop
-                                offset="95%"
-                                stopColor="#f97316"
-                                stopOpacity={0}
-                              />
-                            </linearGradient>
-
-                          </defs>
-
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            stroke="#e9edf5"
-                          />
-
-                          <XAxis
-                            dataKey="name"
-                            stroke="#94a3b8"
-                          />
-
-                          <YAxis stroke="#94a3b8" />
-
-                          <Tooltip />
-
-                          <Area
-                            type="monotone"
-                            dataKey="approved"
-                            name="Approved"
-                            stroke="#2563eb"
-                            fill="url(#approvedGradient)"
-                            strokeWidth={3}
-                          />
-
-                          <Area
-                            type="monotone"
-                            dataKey="rejected"
-                            name="Rejected"
-                            stroke="#f97316"
-                            fill="url(#rejectedGradient)"
-                            strokeWidth={3}
-                          />
-
-                        </AreaChart>
-
-                      </ResponsiveContainer>
-
-                    )}
-
-                  </div>
-
-                  <div className="chart-legend">
-                    <span>
-                      <i className="legend-blue" /> Approved
-                    </span>
-                    <span>
-                      <i className="legend-orange" /> Rejected
-                    </span>
-                  </div>
-
-                </div>
-
-                <div className="panel model-panel">
-
-                  <div className="panel-heading">
-
-                    <div>
-                      <h3>AI Model Information</h3>
-                      <p>Current prediction engine</p>
-                    </div>
-
-                    <BrainCircuit size={21} color="#2563eb" />
-
-                  </div>
-
-                  <div className="model-visual">
-
-                    <div className="model-large-icon">
-                      <BrainCircuit size={35} />
-                    </div>
-
-                    <h2>CatBoost</h2>
-                    <p>Machine Learning Classifier</p>
-
-                    <span className="model-active-label">
-                      <span className="status-dot" />
-                      ACTIVE MODEL
-                    </span>
-
-                  </div>
-
-                  <div className="model-details">
-
-                    <div>
-                      <span>Training records</span>
-                      <strong>
-                        {stats?.training_records ?? '—'}
-                      </strong>
-                    </div>
-
-                    <div>
-                      <span>Testing records</span>
-                      <strong>
-                        {stats?.testing_records ?? '—'}
-                      </strong>
-                    </div>
-
-                    <div>
-                      <span>Explainability</span>
-                      <strong>SHAP + LIME</strong>
-                    </div>
-
-                    <div>
-                      <span>Fairness</span>
-                      <strong>Fairlearn</strong>
-                    </div>
-
-                  </div>
-
-                </div>
-
-              </section>
-
-              <section className="bottom-grid">
-
-                <div className="panel quick-panel">
-
-                  <div className="panel-heading">
-                    <div>
-                      <h3>Quick Actions</h3>
-                      <p>Access important features</p>
-                    </div>
-                  </div>
-
-                  <div className="quick-actions">
-
-                    <button
-                      onClick={() => handleNavigation('New Application')}
-                    >
-                      <div className="quick-icon blue-bg">
-                        <FileText size={20} />
-                      </div>
-
-                      <span>
-                        <strong>New Application</strong>
-                        <small>Evaluate a loan application</small>
-                      </span>
-
-                      <ArrowUpRight size={18} />
-                    </button>
-
-                    <button
-                      onClick={() => handleNavigation('Prediction History')}
-                    >
-                      <div className="quick-icon purple-bg">
-                        <History size={20} />
-                      </div>
-
-                      <span>
-                        <strong>Prediction History</strong>
-                        <small>Review previous predictions</small>
-                      </span>
-
-                      <ArrowUpRight size={18} />
-                    </button>
-
-                    <button
-                      onClick={() => handleNavigation('Fairness Analysis')}
-                    >
-                      <div className="quick-icon green-bg">
-                        <ShieldCheck size={20} />
-                      </div>
-
-                      <span>
-                        <strong>Fairness Analysis</strong>
-                        <small>Review model fairness metrics</small>
-                      </span>
-
-                      <ArrowUpRight size={18} />
-                    </button>
-
-                  </div>
-
-                </div>
-
-                <div className="panel live-panel">
-
-                  <div className="panel-heading">
-
-                    <div>
-                      <h3>Live Prediction Summary</h3>
-                      <p>Results from stored applications</p>
-                    </div>
-
-                    <Activity size={20} color="#2563eb" />
-
-                  </div>
-
-                  <div className="live-summary">
-
-                    <div>
-                      <span className="summary-label">Approved</span>
-                      <strong className="green-text">
-                        {live?.approved_predictions ?? '—'}
-                      </strong>
-                    </div>
-
-                    <div>
-                      <span className="summary-label">Rejected</span>
-                      <strong className="red-text">
-                        {live?.rejected_predictions ?? '—'}
-                      </strong>
-                    </div>
-
-                  </div>
-
-                  <div className="rate-row">
-                    <span>Approval rate</span>
-                    <strong>
-                      {live ? `${live.approval_rate}%` : '—'}
-                    </strong>
-                  </div>
-
-                  <div className="rate-track">
-                    <div
-                      className="rate-fill"
-                      style={{
-                        width: `${Math.min(
-                          live?.approval_rate || 0,
-                          100
-                        )}%`,
-                      }}
-                    />
-                  </div>
-
-                  <p className="small-note">
-                    Live rates describe saved application predictions,
-                    not model accuracy.
-                  </p>
-
-                </div>
-
-              </section>
-
-            </>
-
-          ) : activePage === 'New Application' ? (
-
-            <NewApplication />
-
-          ) : activePage === 'Prediction History' ? (
-
-            <PredictionHistory
-              onBack={() => handleNavigation('Dashboard')}
+              }
             />
-
-          ) : activePage === 'Fairness Analysis' ? (
-
-            <FairnessAnalysis />
-
-          ) : activePage === 'Settings' ? (
-
-            <SettingsPage
-              backendStatus={backendStatus}
-              stats={stats}
-              live={live}
-              loading={loading}
-              error={error}
-              onRefresh={loadDashboard}
+            <Route path="/apply" element={<NewApplication />} />
+            <Route
+              path="/history"
+              element={
+                <PredictionHistory onBack={() => handleNavigation('/')} />
+              }
             />
-
-          ) : (
-
-            <div className="panel placeholder-panel">
-
-              <div className="placeholder-icon">
-                <Info size={30} />
-              </div>
-
-              <h2>{activePage}</h2>
-
-              <p>
-                This section will be connected in the next development step.
-              </p>
-
-              <button
-                className="primary-button"
-                onClick={() => handleNavigation('Dashboard')}
-              >
-                Back to Dashboard
-              </button>
-
-            </div>
-
-          )}
+            <Route path="/fairness" element={<FairnessAnalysis />} />
+            <Route
+              path="/settings"
+              element={
+                <SettingsPage
+                  user={user}
+                  isAdmin={isAdmin}
+                  backendStatus={backendStatus}
+                  healthInfo={healthInfo}
+                  stats={stats}
+                  live={live}
+                  loading={loading}
+                  error={error}
+                  onRefresh={loadDashboard}
+                  onLogout={handleLogout}
+                  onNavigate={handleNavigation}
+                />
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <AdminUsersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
 
           <footer className="footer">
-            <span>LoanWise AI © 2026</span>
-            <span>
-              Explainable AI Loan Decision Support System
-            </span>
+            <span>LoanWise AI © {new Date().getFullYear()}</span>
+            <span>Explainable AI Loan Decision Support System</span>
           </footer>
-
         </div>
-
       </main>
-
     </div>
   );
 }
 
+function DashboardView({
+  user,
+  isAdmin,
+  loading,
+  error,
+  stats,
+  live,
+  healthInfo,
+  recentPredictions,
+  chartData,
+  onRefresh,
+  onNavigate,
+}) {
+  return (
+    <>
+      <section className="welcome-section">
+        <div>
+          <p className="eyebrow">OVERVIEW</p>
+          <h2>Welcome back, {user?.full_name || 'LoanWise User'}</h2>
+          <p>
+            Intelligent, explainable loan approval decision support
+            {isAdmin ? ' (Administrator View).' : '.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            className="refresh-button"
+            onClick={onRefresh}
+            disabled={loading}
+          >
+            <RefreshCw
+              size={15}
+              className={`text-[#F4A261] ${loading ? 'spin' : ''}`}
+            />
+            Refresh Data
+          </button>
+
+          <button
+            className="primary-button inline-flex items-center gap-2"
+            onClick={() => onNavigate('/apply')}
+          >
+            <FileText size={15} />
+            New Application
+          </button>
+        </div>
+      </section>
+
+      {error && (
+        <div className="error-banner">
+          <XCircle size={19} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <section className="stats-grid">
+        <StatCard
+          title="Total Applications"
+          value={live?.total_predictions}
+          subtitle={`Dataset baseline: ${(stats?.total_records ?? 0).toLocaleString('en-IN')} records`}
+          icon={Users}
+          loading={loading}
+        />
+
+        <StatCard
+          title="Approved Applications"
+          value={live?.approved_predictions}
+          subtitle="Evaluated approvals"
+          icon={CheckCircle2}
+          loading={loading}
+        />
+
+        <StatCard
+          title="Rejected Applications"
+          value={live?.rejected_predictions}
+          subtitle={`Rejection rate: ${live?.rejection_rate ?? 0}%`}
+          icon={XCircle}
+          loading={loading}
+        />
+
+        <StatCard
+          title="Approval Rate"
+          value={live ? `${live.approval_rate}%` : '0%'}
+          isRawString
+          subtitle="Live approval percentage"
+          icon={Activity}
+          loading={loading}
+        />
+      </section>
+
+      <section className="dashboard-grid">
+        <div className="panel chart-panel">
+          <div className="panel-heading">
+            <div>
+              <h3>Application Analytics</h3>
+              <p>Approved vs rejected applications across dataset &amp; live evaluations</p>
+            </div>
+
+            <span className="panel-icon">
+              <Activity size={18} />
+            </span>
+          </div>
+
+          <div className="chart-container">
+            {loading ? (
+              <div className="empty-state">Loading chart...</div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} barGap={10}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#F3E4D5" vertical={false} />
+                  <XAxis
+                    dataKey="name"
+                    stroke="#777777"
+                    tick={{ fontSize: 12, fill: '#777777' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    stroke="#777777"
+                    tick={{ fontSize: 11, fill: '#777777' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '10px',
+                      border: '1px solid #F3E4D5',
+                      backgroundColor: '#FFFFFF',
+                    }}
+                  />
+                  <Bar
+                    dataKey="approved"
+                    name="Approved"
+                    fill="#F4A261"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={56}
+                  />
+                  <Bar
+                    dataKey="rejected"
+                    name="Rejected"
+                    fill="#E2C6AD"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={56}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+
+          <div className="chart-legend">
+            <span>
+              <i className="legend-orange" /> Approved
+            </span>
+            <span>
+              <i className="legend-sand" /> Rejected
+            </span>
+          </div>
+        </div>
+
+        <div className="panel model-panel">
+          <div className="panel-heading">
+            <div>
+              <h3>Model Performance</h3>
+              <p>Current prediction engine</p>
+            </div>
+
+            <BrainCircuit size={21} color="#F4A261" />
+          </div>
+
+          <div className="model-visual">
+            <div className="model-large-icon">
+              <BrainCircuit size={33} />
+            </div>
+
+            <h2>{healthInfo?.model || 'CatBoost'}</h2>
+            <p>
+              {healthInfo?.model_version
+                ? `Model ${healthInfo.model_version} Classifier`
+                : 'Machine Learning Classifier'}
+            </p>
+
+            <span className="model-active-label">
+              <span className="status-dot" />
+              ACTIVE MODEL
+            </span>
+          </div>
+
+          <div className="model-details">
+            <div>
+              <span>Training records</span>
+              <strong>{stats?.training_records ?? '—'}</strong>
+            </div>
+
+            <div>
+              <span>Testing records</span>
+              <strong>{stats?.testing_records ?? '—'}</strong>
+            </div>
+
+            <div>
+              <span>Explainability</span>
+              <strong>SHAP + LIME</strong>
+            </div>
+
+            <div>
+              <span>Fairness</span>
+              <strong>Fairlearn</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="bottom-grid">
+        <div className="panel quick-panel">
+          <div className="panel-heading">
+            <div>
+              <h3>Recent Predictions</h3>
+              <p>Latest applications evaluated in your workspace</p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('/history')}
+              className="text-xs font-bold text-[#F4A261] hover:underline"
+            >
+              View all
+            </button>
+          </div>
+
+          {recentPredictions.length === 0 ? (
+            <div className="py-10 text-center text-xs text-[#777777]">
+              No applications evaluated yet. Submit a new application to get started.
+            </div>
+          ) : (
+            <div className="mt-4 divide-y divide-[#F3E4D5]">
+              {recentPredictions.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 py-3 text-xs"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold text-[#F4A261]">#{item.id}</span>
+                    <span
+                      className={`prediction-badge ${
+                        item.prediction === 'Approved' ? 'approved' : 'rejected'
+                      }`}
+                    >
+                      {item.prediction}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <strong className="text-[#333333]">
+                      {Number(item.approval_probability ?? 0).toFixed(2)}%
+                    </strong>
+                    <span className="block text-[11px] text-[#777777]">
+                      {item.model}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="panel quick-panel">
+          <div className="panel-heading">
+            <div>
+              <h3>Quick Actions</h3>
+              <p>Access important features</p>
+            </div>
+          </div>
+
+          <div className="quick-actions">
+            <button onClick={() => onNavigate('/apply')}>
+              <div className="quick-icon orange-bg">
+                <FileText size={19} />
+              </div>
+
+              <span>
+                <strong>New Application</strong>
+                <small>Evaluate a loan application with SHAP &amp; LIME</small>
+              </span>
+
+              <ArrowUpRight size={17} className="text-[#F4A261]" />
+            </button>
+
+            <button onClick={() => onNavigate('/history')}>
+              <div className="quick-icon orange-bg">
+                <History size={19} />
+              </div>
+
+              <span>
+                <strong>Prediction History</strong>
+                <small>Review your previous predictions</small>
+              </span>
+
+              <ArrowUpRight size={17} className="text-[#F4A261]" />
+            </button>
+
+            <button onClick={() => onNavigate('/fairness')}>
+              <div className="quick-icon orange-bg">
+                <ShieldCheck size={19} />
+              </div>
+
+              <span>
+                <strong>Fairness Analysis</strong>
+                <small>Review model fairness metrics</small>
+              </span>
+
+              <ArrowUpRight size={17} className="text-[#F4A261]" />
+            </button>
+
+            {isAdmin && (
+              <button onClick={() => onNavigate('/admin')}>
+                <div className="quick-icon orange-bg">
+                  <UserCog size={19} />
+                </div>
+
+                <span>
+                  <strong>User Management</strong>
+                  <small>Manage user accounts and roles</small>
+                </span>
+
+                <ArrowUpRight size={17} className="text-[#F4A261]" />
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
 function SettingsPage({
+  user,
+  isAdmin,
   backendStatus,
+  healthInfo,
   stats,
   live,
   loading,
   error,
   onRefresh,
+  onLogout,
+  onNavigate,
 }) {
   const connected =
-    backendStatus !== 'Disconnected' &&
-    backendStatus !== 'Checking';
+    backendStatus !== 'Disconnected' && backendStatus !== 'Checking';
+
+  const databaseLabel =
+    healthInfo?.database === 'PostgreSQL'
+      ? 'Neon PostgreSQL'
+      : healthInfo?.database || 'PostgreSQL / SQLite';
+
+  const formatNum = (val) =>
+    val === undefined || val === null
+      ? '—'
+      : Number(val).toLocaleString('en-IN');
 
   const settingGroups = [
     {
@@ -717,10 +751,10 @@ function SettingsPage({
       description: 'Machine learning prediction engine',
       icon: BrainCircuit,
       items: [
-        ['Active model', 'CatBoost Classifier'],
-        ['Model type', 'Machine Learning Classifier'],
-        ['Training records', stats?.training_records ?? '—'],
-        ['Testing records', stats?.testing_records ?? '—'],
+        ['Active model', healthInfo?.model || 'CatBoost Classifier'],
+        ['Model version', healthInfo?.model_version || 'v1.0.0'],
+        ['Training regime', stats?.selected_regime?.replaceAll('_', ' ') || 'original only'],
+        ['Baseline split (Train / Test)', `${formatNum(stats?.training_records)} / ${formatNum(stats?.testing_records)}`],
       ],
     },
     {
@@ -744,27 +778,29 @@ function SettingsPage({
       ],
     },
     {
-      title: 'Dataset Information',
-      description: 'Loan approval dataset overview',
+      title: 'Database & Dataset History',
+      description: 'Storage and loan dataset expansion overview',
       icon: Database,
       items: [
-        ['Total records', stats?.total_records ?? '—'],
-        ['Approved records', stats?.approved_records ?? '—'],
-        ['Rejected records', stats?.rejected_records ?? '—'],
-        ['Live predictions', live?.total_predictions ?? '—'],
+        ['Database engine', databaseLabel],
+        ['Dataset version', stats?.dataset_version || 'original_v1'],
+        ['Combined dataset', formatNum(stats?.combined_records ?? stats?.total_records)],
+        ['Original records', formatNum(stats?.original_records ?? stats?.total_records)],
+        ['Synthetic records', formatNum(stats?.synthetic_records ?? 0)],
+        ['Approved / Rejected (orig.)', `${formatNum(stats?.approved_records)} / ${formatNum(stats?.rejected_records)}`],
+        ['Visible live predictions', formatNum(live?.total_predictions)],
       ],
     },
   ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-
       <section className="welcome-section">
         <div>
           <p className="eyebrow">CONFIGURATION</p>
-          <h2>System Settings</h2>
+          <h2>Settings &amp; Profile</h2>
           <p>
-            View LoanWise AI model, system and project information.
+            Manage your session, role access, and view LoanWise AI system status.
           </p>
         </div>
 
@@ -775,7 +811,7 @@ function SettingsPage({
         >
           <RefreshCw
             size={16}
-            className={loading ? 'spin' : ''}
+            className={`text-[#F4A261] ${loading ? 'spin' : ''}`}
           />
           Refresh Status
         </button>
@@ -788,12 +824,55 @@ function SettingsPage({
         </div>
       )}
 
-      <section className="stats-grid">
+      {/* Profile & Security Card */}
+      <section className="panel p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="h-12 w-12 rounded-full bg-[#FCE8D5] border border-[#F3E4D5] flex items-center justify-center text-base font-extrabold text-[#333333]">
+              {getInitials(user?.full_name)}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-[#333333] m-0">
+                  {user?.full_name}
+                </h3>
+                <span className="rounded-full border border-[#F4A261]/50 bg-[#FCE8D5] px-2.5 py-0.5 text-[11px] font-bold text-[#333333]">
+                  {isAdmin ? 'Admin' : 'Normal User'}
+                </span>
+              </div>
+              <p className="text-xs text-[#777777] mt-1">{user?.email}</p>
+            </div>
+          </div>
 
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/admin')}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#F3E4D5] bg-[#FFF5EB] px-4 py-2 text-xs font-bold text-[#333333] hover:border-[#F4A261]"
+              >
+                <UserCog size={15} className="text-[#F4A261]" />
+                Manage Users
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#F4A261] px-4 py-2 text-xs font-bold text-white hover:bg-[#EE944D]"
+            >
+              <LogOut size={15} />
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="stats-grid">
         <div className="panel stat-card">
           <div className="stat-top">
             <span>Backend API</span>
-            <div className="stat-icon blue">
+            <div className="stat-icon">
               <Server size={20} />
             </div>
           </div>
@@ -802,8 +881,8 @@ function SettingsPage({
             {backendStatus === 'Checking'
               ? 'Checking'
               : connected
-                ? 'Connected'
-                : 'Offline'}
+              ? 'Connected'
+              : 'Offline'}
           </strong>
 
           <p>FastAPI service connection</p>
@@ -812,13 +891,13 @@ function SettingsPage({
         <div className="panel stat-card">
           <div className="stat-top">
             <span>Active Model</span>
-            <div className="stat-icon purple">
+            <div className="stat-icon">
               <BrainCircuit size={20} />
             </div>
           </div>
 
           <strong className="stat-value" style={{ fontSize: 22 }}>
-            CatBoost
+            {healthInfo?.model || 'CatBoost'}
           </strong>
 
           <p>Current prediction classifier</p>
@@ -827,7 +906,7 @@ function SettingsPage({
         <div className="panel stat-card">
           <div className="stat-top">
             <span>Explainability</span>
-            <div className="stat-icon green">
+            <div className="stat-icon">
               <Activity size={20} />
             </div>
           </div>
@@ -842,20 +921,19 @@ function SettingsPage({
         <div className="panel stat-card">
           <div className="stat-top">
             <span>Live Predictions</span>
-            <div className="stat-icon blue">
+            <div className="stat-icon">
               <Cpu size={20} />
             </div>
           </div>
 
           <strong className="stat-value">
-            {loading ? '...' : Number(
-              live?.total_predictions ?? 0
-            ).toLocaleString('en-IN')}
+            {loading
+              ? '...'
+              : Number(live?.total_predictions ?? 0).toLocaleString('en-IN')}
           </strong>
 
-          <p>Saved application evaluations</p>
+          <p>Visible application evaluations</p>
         </div>
-
       </section>
 
       <section
@@ -865,19 +943,14 @@ function SettingsPage({
           gap: 20,
         }}
       >
-
         {settingGroups.map((group) => {
           const Icon = group.icon;
 
           return (
             <div className="panel" key={group.title} style={{ padding: 22 }}>
-
-              <div
-                className="panel-heading"
-                style={{ marginBottom: 20 }}
-              >
+              <div className="panel-heading" style={{ marginBottom: 20 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div className="quick-icon blue-bg">
+                  <div className="quick-icon orange-bg">
                     <Icon size={21} />
                   </div>
 
@@ -898,16 +971,16 @@ function SettingsPage({
                       alignItems: 'center',
                       gap: 12,
                       padding: '13px 0',
-                      borderBottom: '1px solid #edf0f5',
+                      borderBottom: '1px solid #F3E4D5',
                     }}
                   >
-                    <span style={{ color: '#64748b', fontSize: 13 }}>
+                    <span style={{ color: '#777777', fontSize: 13 }}>
                       {label}
                     </span>
 
                     <strong
                       style={{
-                        color: '#172033',
+                        color: '#333333',
                         fontSize: 13,
                         textAlign: 'right',
                       }}
@@ -917,28 +990,25 @@ function SettingsPage({
                   </div>
                 ))}
               </div>
-
             </div>
           );
         })}
-
       </section>
 
       <section className="panel" style={{ padding: 22 }}>
-
         <div className="panel-heading">
           <div>
             <h3>System Information</h3>
             <p>Application architecture and technology stack</p>
           </div>
 
-          <Info size={21} color="#2563eb" />
+          <Info size={21} color="#F4A261" />
         </div>
 
-        <div className="model-details">
+        <div className="model-details" style={{ marginTop: 14 }}>
           <div>
             <span>Frontend</span>
-            <strong>React + Vite</strong>
+            <strong>React + Vite + Tailwind CSS</strong>
           </div>
 
           <div>
@@ -948,7 +1018,12 @@ function SettingsPage({
 
           <div>
             <span>Database</span>
-            <strong>SQLite</strong>
+            <strong>{databaseLabel}</strong>
+          </div>
+
+          <div>
+            <span>Authentication</span>
+            <strong>Argon2id + HttpOnly JWT Cookies + CSRF</strong>
           </div>
 
           <div>
@@ -957,41 +1032,11 @@ function SettingsPage({
           </div>
 
           <div>
-            <span>Explainability</span>
-            <strong>SHAP + LIME</strong>
-          </div>
-
-          <div>
-            <span>Fairness</span>
-            <strong>Fairlearn</strong>
+            <span>Explainability &amp; Fairness</span>
+            <strong>SHAP + LIME + Fairlearn</strong>
           </div>
         </div>
-
       </section>
-
-      <section className="panel" style={{ padding: 22 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div className="quick-icon purple-bg">
-            <Info size={22} />
-          </div>
-
-          <div>
-            <h3>About LoanWise AI</h3>
-            <p style={{ color: '#64748b', marginTop: 5 }}>
-              An Enhanced Explainable AI Framework for Intelligent Loan
-              Approval Decision Support.
-            </p>
-          </div>
-        </div>
-
-        <p className="small-note" style={{ marginTop: 18 }}>
-          LoanWise AI is an academic decision-support project.
-          Its predictions and explanations are intended to assist
-          understanding of model behavior. They do not guarantee actual
-          bank approval or replace lender verification and decisions.
-        </p>
-      </section>
-
     </div>
   );
 }
@@ -1001,15 +1046,14 @@ function StatCard({
   value,
   subtitle,
   icon: Icon,
-  color,
   loading,
+  isRawString = false,
 }) {
   return (
     <div className="panel stat-card">
-
       <div className="stat-top">
         <span>{title}</span>
-        <div className={`stat-icon ${color}`}>
+        <div className="stat-icon">
           <Icon size={20} />
         </div>
       </div>
@@ -1017,12 +1061,50 @@ function StatCard({
       <strong className="stat-value">
         {loading
           ? '...'
+          : isRawString
+          ? value ?? '0%'
           : Number(value ?? 0).toLocaleString('en-IN')}
       </strong>
 
       <p>{subtitle}</p>
-
     </div>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route
+            path="/login"
+            element={
+              <PublicOnlyRoute>
+                <LoginPage />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <PublicOnlyRoute>
+                <RegisterPage />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route
+            path="/*"
+            element={
+              <ProtectedRoute>
+                <WorkspaceShell />
+              </ProtectedRoute>
+            }
+          />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 

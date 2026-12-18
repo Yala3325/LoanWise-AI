@@ -1,7 +1,6 @@
-
 /* =========================================
-   EXPLAINABLE AI - MAIN LAYOUT
-========================================= */
+   EXPLAINABLE AI - SOFT LIGHT ORANGE & WHITE
+   ========================================= */
 
 .xai-container {
   display: flex;
@@ -13,16 +12,12 @@
   font-family: Inter, sans-serif;
 }
 
-/* =========================================
-   COMMON CARDS
-========================================= */
-
 .xai-card {
-  background: #ffffff;
-  border: 1px solid #e5eaf2;
+  background: #FFFCF8;
+  border: 1px solid #F3E4D5;
   border-radius: 16px;
   padding: 24px;
-  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 4px 14px rgba(244, 162, 97, 0.05);
   min-width: 0;
 }
 
@@ -37,21 +32,17 @@
 .xai-heading h2,
 .xai-heading h3 {
   margin: 0;
-  color: #172033;
+  color: #333333;
   font-weight: 700;
   line-height: 1.5;
 }
 
 .xai-description {
-  color: #64748b;
+  color: #777777;
   font-size: 13px;
   line-height: 1.7;
-  margin-top: 8px;
+  margin-top: 6px;
 }
-
-/* =========================================
-   FACTOR CARDS
-========================================= */
 
 .xai-factor-grid {
   display: grid;
@@ -62,22 +53,22 @@
 }
 
 .xai-factor-card {
-  background: #ffffff;
-  border: 1px solid #e5eaf2;
+  background: #FFFFFF;
+  border: 1px solid #F3E4D5;
   border-radius: 16px;
   padding: 22px;
   min-width: 0;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.025);
+  box-shadow: 0 2px 10px rgba(244, 162, 97, 0.04);
 }
 
 .xai-factor-card.approval {
-  border-top: 4px solid #16a34a;
-  background: #fbfffc;
+  border-top: 4px solid #F4A261;
+  background: #FFFCF8;
 }
 
 .xai-factor-card.rejection {
-  border-top: 4px solid #dc2626;
-  background: #fffdfd;
+  border-top: 4px solid #A89484;
+  background: #FFFFFF;
 }
 
 .xai-factor-title {
@@ -88,14 +79,7 @@
   font-weight: 700;
   margin: 0 0 16px;
   line-height: 1.5;
-}
-
-.xai-factor-title.approval {
-  color: #15803d;
-}
-
-.xai-factor-title.rejection {
-  color: #dc2626;
+  color: #333333;
 }
 
 .xai-factor-item {
@@ -103,8 +87,8 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 0;
-  border-bottom: 1px solid #edf0f5;
+  padding: 12px 0;
+  border-bottom: 1px solid #F3E4D5;
   font-size: 13px;
 }
 
@@ -113,7 +97,7 @@
 }
 
 .xai-factor-name {
-  color: #334155;
+  color: #333333;
   line-height: 1.6;
   overflow-wrap: anywhere;
   min-width: 0;
@@ -127,31 +111,27 @@
 }
 
 .xai-factor-value.approval {
-  color: #16a34a;
+  color: #F4A261;
 }
 
 .xai-factor-value.rejection {
-  color: #dc2626;
+  color: #777777;
 }
 
-/* =========================================
-   CHART SECTIONS
-========================================= */
-
 .xai-chart-card {
-  background: #ffffff;
-  border: 1px solid #e5eaf2;
+  background: #FFFFFF;
+  border: 1px solid #F3E4D5;
   border-radius: 16px;
   padding: 24px;
   min-width: 0;
   width: 100%;
   overflow: hidden;
-  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 3px 12px rgba(244, 162, 97, 0.05);
 }
 
 .xai-chart-card h2,
 .xai-chart-card h3 {
-  color: #172033;
+  color: #333333;
   font-weight: 700;
   line-height: 1.5;
   margin-top: 0;
@@ -166,15 +146,9 @@
   overflow: visible;
 }
 
-/* SHAP CHART */
-
 .xai-chart-container:not(.lime) {
   min-height: 350px;
 }
-
-/* =========================================
-   LIME CHART - MULTI-LINE LABELS
-========================================= */
 
 .xai-chart-container.lime {
   width: 100%;
@@ -186,38 +160,20 @@
   overflow: visible;
 }
 
-/* LIME SVG axis labels */
-
-.xai-chart-container.lime .recharts-cartesian-axis-tick text {
-  fill: #475569;
-  font-family: Inter, sans-serif;
-  font-size: 10px;
-}
-
-/* Chart grid */
-
 .xai-chart-container .recharts-cartesian-axis-tick-value {
-  fill: #475569;
+  fill: #777777;
   font-family: Inter, sans-serif;
   font-size: 11px;
 }
 
 .xai-chart-container .recharts-cartesian-grid line {
-  stroke: #e5eaf2;
+  stroke: #F3E4D5;
 }
 
 .xai-chart-container .recharts-reference-line line {
-  stroke: #64748b;
+  stroke: #A89484;
   stroke-width: 1.5;
 }
-
-.xai-chart-container .recharts-tooltip-wrapper {
-  outline: none;
-}
-
-/* =========================================
-   CHART LEGEND
-========================================= */
 
 .xai-legend {
   display: flex;
@@ -226,11 +182,11 @@
   gap: 14px 22px;
   margin-top: 20px;
   padding: 14px 16px;
-  background: #f8fafc;
-  border: 1px solid #edf0f5;
+  background: #FFF5EB;
+  border: 1px solid #F3E4D5;
   border-radius: 10px;
   font-size: 13px;
-  color: #475569;
+  color: #333333;
 }
 
 .xai-legend-item {
@@ -248,24 +204,20 @@
 }
 
 .xai-legend-dot.approval {
-  background: #16a34a;
+  background: #F4A261;
 }
 
 .xai-legend-dot.rejection {
-  background: #dc2626;
+  background: #A89484;
 }
-
-/* =========================================
-   TABLES
-========================================= */
 
 .xai-table-wrapper {
   width: 100%;
   overflow-x: auto;
-  margin-top: 20px;
-  border: 1px solid #e5eaf2;
-  border-radius: 10px;
-  background: #ffffff;
+  margin-top: 18px;
+  border: 1px solid #F3E4D5;
+  border-radius: 12px;
+  background: #FFFFFF;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -278,29 +230,29 @@
 }
 
 .xai-table th {
-  background: #f5f7fb;
-  color: #334155;
+  background: #FFF5EB;
+  color: #333333;
   font-weight: 700;
   text-align: left;
-  padding: 15px;
+  padding: 14px 15px;
   white-space: nowrap;
-  border-bottom: 1px solid #e5eaf2;
+  border-bottom: 1px solid #F3E4D5;
 }
 
 .xai-table td {
   padding: 14px 15px;
-  color: #475569;
-  border-bottom: 1px solid #edf0f5;
+  color: #777777;
+  border-bottom: 1px solid #F3E4D5;
   line-height: 1.6;
   vertical-align: middle;
 }
 
 .xai-table tbody tr {
-  transition: background 0.2s ease;
+  transition: background 0.16s ease;
 }
 
 .xai-table tbody tr:hover {
-  background: #f8fafc;
+  background: #FFF5EB;
 }
 
 .xai-table tbody tr:last-child td {
@@ -308,42 +260,36 @@
 }
 
 .xai-table td:first-child {
-  color: #334155;
+  color: #333333;
   font-weight: 600;
 }
-
-/* =========================================
-   IMPACT BADGES
-========================================= */
 
 .xai-impact {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   border-radius: 20px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .xai-impact.approval {
-  background: #dcfce7;
-  color: #15803d;
+  background: #FCE8D5;
+  border: 1px solid #F4A261;
+  color: #333333;
 }
 
 .xai-impact.rejection {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: #FFF5EB;
+  border: 1px solid #F3E4D5;
+  color: #777777;
 }
 
-/* =========================================
-   EXPLANATION SUMMARY
-========================================= */
-
 .xai-summary {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background: #FFF5EB;
+  border: 1px solid #F3E4D5;
   border-radius: 16px;
   padding: 24px;
 }
@@ -352,37 +298,29 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #1d4ed8;
-  margin: 0 0 12px;
+  color: #333333;
+  margin: 0 0 10px;
   font-size: 17px;
   font-weight: 700;
   line-height: 1.5;
 }
 
 .xai-summary p {
-  color: #334155;
+  color: #777777;
   font-size: 13px;
   line-height: 1.8;
   margin: 8px 0;
 }
 
-/* =========================================
-   DISCLAIMER
-========================================= */
-
 .xai-disclaimer {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  color: #64748b !important;
+  color: #777777 !important;
   font-size: 12px !important;
   line-height: 1.7;
-  margin-top: 16px;
+  margin-top: 8px;
 }
-
-/* =========================================
-   RESPONSIVE DESIGN - TABLETS
-========================================= */
 
 @media (max-width: 900px) {
   .xai-factor-grid {
@@ -392,125 +330,13 @@
   .xai-chart-container {
     height: 520px;
   }
-
-  .xai-chart-container.lime {
-    min-height: 440px;
-  }
 }
 
-/* =========================================
-   RESPONSIVE DESIGN - MOBILE
-========================================= */
-
 @media (max-width: 768px) {
-  .xai-container {
-    gap: 18px;
-  }
-
   .xai-card,
   .xai-chart-card,
   .xai-factor-card,
   .xai-summary {
     padding: 17px;
-  }
-
-  .xai-chart-container {
-    height: 520px;
-  }
-
-  .xai-chart-container.lime {
-    min-height: 440px;
-  }
-
-  .xai-heading h2 {
-    font-size: 19px;
-  }
-
-  .xai-factor-title {
-    font-size: 15px;
-  }
-
-  .xai-table {
-    min-width: 580px;
-  }
-}
-
-/* =========================================
-   SMALL MOBILE DEVICES
-========================================= */
-
-@media (max-width: 480px) {
-  .xai-container {
-    gap: 15px;
-    margin-top: 16px;
-  }
-
-  .xai-card,
-  .xai-chart-card,
-  .xai-factor-card,
-  .xai-summary {
-    padding: 14px;
-    border-radius: 12px;
-  }
-
-  .xai-heading {
-    gap: 8px;
-  }
-
-  .xai-heading h2 {
-    font-size: 18px;
-  }
-
-  .xai-description {
-    font-size: 12px;
-  }
-
-  .xai-chart-container {
-    height: 560px;
-  }
-
-  .xai-chart-container.lime {
-    min-height: 440px;
-  }
-
-  .xai-chart-container .recharts-cartesian-axis-tick-value {
-    font-size: 10px;
-  }
-
-  .xai-factor-item {
-    font-size: 12px;
-    gap: 8px;
-  }
-
-  .xai-factor-value {
-    font-size: 12px;
-  }
-
-  .xai-factor-title {
-    font-size: 14px;
-  }
-
-  .xai-legend {
-    gap: 12px;
-    padding: 12px;
-    font-size: 11px;
-  }
-
-  .xai-table {
-    min-width: 560px;
-    font-size: 12px;
-  }
-
-  .xai-table th,
-  .xai-table td {
-    padding: 12px;
-  }
-
-  .xai-summary h3 {
-    font-size: 15px;
-  }
-
-  .xai-summary p {
-    font-size: 12px;
   }
 }

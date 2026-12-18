@@ -50,9 +50,9 @@ const initialForm = {
 // ==========================================
 
 const numberFields = [
-  { name: 'no_of_dependents', label: 'Number of Dependents', min: 0, max: 10 },
-  { name: 'income_annum', label: 'Annual Income (₹)', min: 0 },
-  { name: 'loan_amount', label: 'Loan Amount (₹)', min: 0 },
+  { name: 'no_of_dependents', label: 'Number of Dependents', min: 0, max: 20 },
+  { name: 'income_annum', label: 'Annual Income (₹)', min: 1 },
+  { name: 'loan_amount', label: 'Loan Amount (₹)', min: 1 },
   { name: 'loan_term', label: 'Loan Term (Years)', min: 1, max: 30 },
   { name: 'cibil_score', label: 'CIBIL Score', min: 300, max: 900 },
   { name: 'residential_assets_value', label: 'Residential Assets Value (₹)', min: 0 },
@@ -163,7 +163,7 @@ const LimeAxisTick = ({ x, y, payload }) => {
         y={y}
         textAnchor="end"
         dominantBaseline="middle"
-        fill="#475569"
+        fill="#777777"
         fontSize={10}
         fontFamily="Inter, sans-serif"
       >
@@ -584,17 +584,17 @@ function NewApplication() {
 
       {/* PAGE HEADER */}
 
-      <div className="flex items-center gap-3">
-        <div className="rounded-xl bg-blue-100 p-3">
-          <FileText className="h-6 w-6 text-blue-700" />
+      <div className="flex items-center gap-3.5">
+        <div className="rounded-xl bg-[#FCE8D5] border border-[#F3E4D5] p-3">
+          <FileText className="h-6 w-6 text-[#F4A261]" />
         </div>
 
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">
+          <h1 className="text-2xl font-bold text-[#333333]">
             New Loan Application
           </h1>
-          <p className="text-sm text-slate-500">
-            Enter applicant details to predict loan approval.
+          <p className="text-sm text-[#777777]">
+            Enter applicant details to predict loan approval and inspect SHAP &amp; LIME explanations.
           </p>
         </div>
       </div>
@@ -603,13 +603,13 @@ function NewApplication() {
 
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        className="rounded-2xl border border-[#F3E4D5] bg-[#FFFCF8] p-6 shadow-sm"
       >
         <div className="mb-6">
-          <h2 className="text-lg font-semibold text-slate-800">
+          <h2 className="text-lg font-bold text-[#333333]">
             Applicant Information
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#777777]">
             Provide the applicant's financial and personal details.
           </p>
         </div>
@@ -617,7 +617,7 @@ function NewApplication() {
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
+            <label className="mb-2 block text-xs font-semibold text-[#333333]">
               Education
             </label>
 
@@ -625,7 +625,7 @@ function NewApplication() {
               name="education"
               value={formData.education}
               onChange={handleChange}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]"
             >
               <option value="Graduate">Graduate</option>
               <option value="Not Graduate">Not Graduate</option>
@@ -633,7 +633,7 @@ function NewApplication() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
+            <label className="mb-2 block text-xs font-semibold text-[#333333]">
               Self Employed
             </label>
 
@@ -641,7 +641,7 @@ function NewApplication() {
               name="self_employed"
               value={formData.self_employed}
               onChange={handleChange}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]"
             >
               <option value="No">No</option>
               <option value="Yes">Yes</option>
@@ -650,7 +650,7 @@ function NewApplication() {
 
           {numberFields.map((field) => (
             <div key={field.name}>
-              <label className="mb-2 block text-sm font-medium text-slate-700">
+              <label className="mb-2 block text-xs font-semibold text-[#333333]">
                 {field.label}
               </label>
 
@@ -663,7 +663,7 @@ function NewApplication() {
                 max={field.max}
                 step="any"
                 required
-                className="w-full rounded-lg border border-slate-300 px-3 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                className="w-full rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]"
               />
             </div>
           ))}
@@ -675,7 +675,7 @@ function NewApplication() {
           <button
             type="submit"
             disabled={loading}
-            className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-xl bg-[#F4A261] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#EE944D] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? (
               <>
@@ -698,7 +698,7 @@ function NewApplication() {
               setError('');
             }}
             disabled={loading}
-            className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            className="rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] px-6 py-3 text-sm font-medium text-[#333333] transition hover:bg-[#FFF5EB] hover:border-[#F4A261]"
           >
             Reset Form
           </button>
@@ -709,11 +709,11 @@ function NewApplication() {
       {/* ERROR MESSAGE */}
 
       {error && (
-        <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+        <div className="flex items-start gap-3 rounded-xl border border-[#F4A261] bg-[#FFF5EB] p-4 text-[#333333]">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#F4A261]" />
           <div>
             <p className="font-semibold">Prediction Failed</p>
-            <p className="mt-1 text-sm">{error}</p>
+            <p className="mt-1 text-sm text-[#777777]">{error}</p>
           </div>
         </div>
       )}
@@ -723,15 +723,17 @@ function NewApplication() {
       {result && (
         <div className="space-y-6">
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-[#F3E4D5] bg-[#FFFCF8] p-6 shadow-sm">
 
             <div className="mb-5 flex items-center gap-3">
-              <ShieldCheck className="h-6 w-6 text-blue-600" />
+              <div className="rounded-xl bg-[#FCE8D5] p-2.5">
+                <ShieldCheck className="h-6 w-6 text-[#F4A261]" />
+              </div>
               <div>
-                <h2 className="text-xl font-bold text-slate-800">
+                <h2 className="text-xl font-bold text-[#333333]">
                   Loan Prediction Result
                 </h2>
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-[#777777]">
                   AI model evaluation completed successfully.
                 </p>
               </div>
@@ -739,23 +741,23 @@ function NewApplication() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
 
-              <div className="rounded-xl bg-slate-50 p-5">
-                <p className="text-sm font-medium text-slate-500">
+              <div className="rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] p-5">
+                <p className="text-sm font-medium text-[#777777]">
                   Prediction
                 </p>
 
                 <div className="mt-3 flex items-center gap-2">
                   {result.prediction === 'Approved' ? (
-                    <CheckCircle2 className="h-6 w-6 text-green-600" />
+                    <CheckCircle2 className="h-6 w-6 text-[#F4A261]" />
                   ) : (
-                    <XCircle className="h-6 w-6 text-red-600" />
+                    <XCircle className="h-6 w-6 text-[#777777]" />
                   )}
 
                   <span
                     className={`text-2xl font-bold ${
                       result.prediction === 'Approved'
-                        ? 'text-green-600'
-                        : 'text-red-600'
+                        ? 'text-[#333333]'
+                        : 'text-[#777777]'
                     }`}
                   >
                     {result.prediction}
@@ -763,34 +765,57 @@ function NewApplication() {
                 </div>
               </div>
 
-              <div className="rounded-xl bg-green-50 p-5">
-                <p className="text-sm font-medium text-green-700">
+              <div className="rounded-xl border border-[#F4A261]/50 bg-[#FCE8D5] p-5">
+                <p className="text-sm font-medium text-[#333333]">
                   Approval Probability
                 </p>
-                <p className="mt-3 text-2xl font-bold text-green-700">
+                <p className="mt-3 text-2xl font-bold text-[#333333]">
                   {Number(result.approval_probability).toFixed(2)}%
                 </p>
               </div>
 
-              <div className="rounded-xl bg-red-50 p-5">
-                <p className="text-sm font-medium text-red-700">
+              <div className="rounded-xl border border-[#F3E4D5] bg-[#FFF5EB] p-5">
+                <p className="text-sm font-medium text-[#777777]">
                   Rejection Probability
                 </p>
-                <p className="mt-3 text-2xl font-bold text-red-700">
+                <p className="mt-3 text-2xl font-bold text-[#333333]">
                   {Number(result.rejection_probability).toFixed(2)}%
                 </p>
               </div>
 
             </div>
 
-            <div className="mt-5 flex flex-wrap gap-4 border-t border-slate-100 pt-4 text-sm text-slate-500">
+            <div className="mt-5 flex flex-wrap gap-4 border-t border-[#F3E4D5] pt-4 text-sm text-[#777777]">
               <span>
-                Model: <strong className="text-slate-700">{result.model}</strong>
+                Model: <strong className="text-[#333333]">{result.model}</strong>
+                {result.model_version ? ` (${result.model_version})` : ''}
               </span>
+              {result.confidence_level && (
+                <span>
+                  Confidence: <strong className="text-[#333333]">{result.confidence_level}</strong>
+                </span>
+              )}
               <span>
-                History ID: <strong className="text-slate-700">{result.history_id}</strong>
+                History ID: <strong className="text-[#333333]">#{result.history_id}</strong>
               </span>
             </div>
+
+            {(result.requires_manual_review || (result.review_reasons && result.review_reasons.length > 0)) && (
+              <div className="mt-4 rounded-xl border border-[#F4A261] bg-[#FFF5EB] p-4 text-sm text-[#333333]">
+                <p className="font-bold">
+                  {result.requires_manual_review
+                    ? 'Manual Underwriter Review Recommended'
+                    : 'Model Advisory Notes'}
+                </p>
+                {result.review_reasons?.length > 0 && (
+                  <ul className="mt-2 list-disc pl-5 space-y-1 text-xs text-[#777777]">
+                    {result.review_reasons.map((reason, idx) => (
+                      <li key={idx}>{reason}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
 
           {/* EXPLAINABLE AI */}
@@ -799,13 +824,15 @@ function NewApplication() {
 
             <div className="xai-card">
               <div className="xai-heading flex items-center gap-3">
-                <BrainCircuit className="h-7 w-7 text-blue-600" />
+                <div className="rounded-xl bg-[#FCE8D5] p-2.5">
+                  <BrainCircuit className="h-6 w-6 text-[#F4A261]" />
+                </div>
                 <div>
-                  <h2 className="text-xl font-bold text-slate-800">
+                  <h2 className="text-xl font-bold text-[#333333]">
                     Explainable AI Analysis
                   </h2>
                   <p className="xai-description">
-                    Understand how the CatBoost model evaluated this
+                    Understand how the {result.model || 'active'} model evaluated this
                     application using SHAP and LIME.
                   </p>
                 </div>
@@ -935,7 +962,7 @@ function NewApplication() {
                           ]}
                         />
 
-                        <ReferenceLine x={0} stroke="#64748b" />
+                        <ReferenceLine x={0} stroke="#A89484" />
 
                         <Bar
                           dataKey="value"
@@ -946,7 +973,7 @@ function NewApplication() {
                           {shapChartData.map((item, index) => (
                             <Cell
                               key={`shap-${index}`}
-                              fill={item.value >= 0 ? '#16a34a' : '#dc2626'}
+                              fill={item.value >= 0 ? '#F4A261' : '#A89484'}
                             />
                           ))}
                         </Bar>
@@ -1071,7 +1098,7 @@ function NewApplication() {
                           ]}
                         />
 
-                        <ReferenceLine x={0} stroke="#64748b" />
+                        <ReferenceLine x={0} stroke="#A89484" />
 
                         <Bar
                           dataKey="value"
@@ -1082,7 +1109,7 @@ function NewApplication() {
                           {limeChartData.map((item, index) => (
                             <Cell
                               key={`lime-${index}`}
-                              fill={item.value >= 0 ? '#16a34a' : '#dc2626'}
+                              fill={item.value >= 0 ? '#F4A261' : '#A89484'}
                             />
                           ))}
                         </Bar>
@@ -1150,14 +1177,14 @@ function NewApplication() {
 
             <div className="xai-summary">
               <div className="flex items-start gap-3">
-                <BrainCircuit className="mt-1 h-6 w-6 shrink-0 text-blue-600" />
+                <BrainCircuit className="mt-1 h-6 w-6 shrink-0 text-[#F4A261]" />
 
                 <div>
-                  <h3 className="font-bold text-slate-800">
+                  <h3 className="font-bold text-[#333333]">
                     Explanation Summary
                   </h3>
 
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                  <p className="mt-2 text-sm leading-6 text-[#777777]">
                     Positive SHAP values indicate contributions toward the
                     Approved class, while negative values indicate contributions
                     toward the Rejected class. LIME weights show local
@@ -1173,16 +1200,18 @@ function NewApplication() {
 
             {/* AI DECISION REASONING */}
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="rounded-2xl border border-[#F3E4D5] bg-[#FFFFFF] p-6 shadow-sm">
 
               <div className="mb-5 flex items-center gap-3">
-                <BrainCircuit className="h-6 w-6 text-blue-600" />
+                <div className="rounded-xl bg-[#FCE8D5] p-2.5">
+                  <BrainCircuit className="h-5 w-5 text-[#F4A261]" />
+                </div>
 
                 <div>
-                  <h3 className="text-xl font-bold text-slate-800">
+                  <h3 className="text-xl font-bold text-[#333333]">
                     AI Decision Reasoning
                   </h3>
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-[#777777]">
                     Important grouped factors that influenced this prediction.
                   </p>
                 </div>
@@ -1193,18 +1222,18 @@ function NewApplication() {
                   {recommendationData.reasons.map((item, index) => (
                     <div
                       key={`${item.feature}-${index}`}
-                      className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+                      className="rounded-xl border border-[#F3E4D5] bg-[#FFFCF8] p-4"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="font-semibold text-slate-800">
+                        <h4 className="font-semibold text-[#333333]">
                           {index + 1}. {item.title}
                         </h4>
 
                         <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          className={`rounded-full px-3 py-1 text-xs font-semibold border ${
                             item.impact >= 0
-                              ? 'bg-green-100 text-green-700'
-                              : 'bg-red-100 text-red-700'
+                              ? 'border-[#F4A261] bg-[#FCE8D5] text-[#333333]'
+                              : 'border-[#F3E4D5] bg-[#FFF5EB] text-[#777777]'
                           }`}
                         >
                           {item.impact >= 0
@@ -1213,18 +1242,18 @@ function NewApplication() {
                         </span>
                       </div>
 
-                      <p className="mt-2 text-sm leading-6 text-slate-600">
+                      <p className="mt-2 text-sm leading-6 text-[#777777]">
                         {item.description}
                       </p>
 
-                      <p className="mt-2 text-xs text-slate-500">
+                      <p className="mt-2 text-xs text-[#777777]">
                         SHAP contribution: {formatContribution(item.impact)}
                       </p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-[#777777]">
                   No significant feature contributions are available.
                 </p>
               )}
@@ -1232,45 +1261,45 @@ function NewApplication() {
 
             {/* IMPROVEMENT RECOMMENDATIONS */}
 
-            <div className="rounded-2xl border border-blue-200 bg-white p-6 shadow-sm">
+            <div className="rounded-2xl border border-[#F3E4D5] bg-[#FFFFFF] p-6 shadow-sm">
 
               <div className="mb-5 flex items-center gap-3">
-                <div className="rounded-xl bg-blue-100 p-3">
-                  <Lightbulb className="h-6 w-6 text-blue-700" />
+                <div className="rounded-xl bg-[#FCE8D5] p-3">
+                  <Lightbulb className="h-6 w-6 text-[#F4A261]" />
                 </div>
 
                 <div>
-                  <h3 className="text-xl font-bold text-slate-800">
+                  <h3 className="text-xl font-bold text-[#333333]">
                     {result.prediction === 'Rejected'
                       ? 'Loan Improvement Suggestions'
                       : 'Financial Improvement Suggestions'}
                   </h3>
 
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-[#777777]">
                     Practical suggestions informed by the model's feature explanations.
                   </p>
                 </div>
               </div>
 
               {result.prediction === 'Rejected' ? (
-                <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4">
-                  <p className="font-semibold text-red-800">
+                <div className="mb-5 rounded-xl border border-[#F3E4D5] bg-[#FFF5EB] p-4">
+                  <p className="font-semibold text-[#333333]">
                     Your application received a rejection prediction.
                   </p>
 
-                  <p className="mt-1 text-sm leading-6 text-red-700">
+                  <p className="mt-1 text-sm leading-6 text-[#777777]">
                     Review the suggestions below and discuss the relevant
                     eligibility requirements with your lender before
                     considering another application.
                   </p>
                 </div>
               ) : (
-                <div className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4">
-                  <p className="font-semibold text-green-800">
+                <div className="mb-5 rounded-xl border border-[#F4A261]/50 bg-[#FCE8D5] p-4">
+                  <p className="font-semibold text-[#333333]">
                     Your application received an approval prediction.
                   </p>
 
-                  <p className="mt-1 text-sm leading-6 text-green-700">
+                  <p className="mt-1 text-sm leading-6 text-[#333333]">
                     Maintain your financial records and repayment habits.
                     The prediction is not a guarantee of actual bank approval.
                   </p>
@@ -1281,18 +1310,18 @@ function NewApplication() {
                 {recommendationData.suggestions.map((item, index) => (
                   <div
                     key={`${item.feature}-${index}`}
-                    className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 transition hover:border-blue-300"
+                    className="flex items-start gap-3 rounded-xl border border-[#F3E4D5] bg-[#FFFCF8] p-4 transition hover:border-[#F4A261]"
                   >
-                    <div className="mt-1 shrink-0 rounded-full bg-blue-100 p-2">
-                      <CheckCircle2 className="h-5 w-5 text-blue-700" />
+                    <div className="mt-1 shrink-0 rounded-full bg-[#FCE8D5] p-2">
+                      <CheckCircle2 className="h-5 w-5 text-[#F4A261]" />
                     </div>
 
                     <div>
-                      <h4 className="font-semibold text-slate-800">
+                      <h4 className="font-semibold text-[#333333]">
                         {item.title}
                       </h4>
 
-                      <p className="mt-1 text-sm leading-6 text-slate-600">
+                      <p className="mt-1 text-sm leading-6 text-[#777777]">
                         {item.suggestion}
                       </p>
                     </div>
@@ -1300,7 +1329,7 @@ function NewApplication() {
                 ))}
               </div>
 
-              <div className="mt-5 rounded-lg bg-amber-50 p-4 text-sm leading-6 text-amber-800">
+              <div className="mt-5 rounded-xl border border-[#F3E4D5] bg-[#FFF5EB] p-4 text-sm leading-6 text-[#333333]">
                 <strong>Important:</strong> These are general financial
                 suggestions informed by model explanations. They do not
                 guarantee loan approval. Actual lending decisions depend

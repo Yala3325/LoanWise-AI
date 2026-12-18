@@ -1,0 +1,51 @@
+{
+  "original_test_fairness": {
+    "education": {
+      "source": "original",
+      "demographic_parity_difference": 0.036901,
+      "equalized_odds_difference": 0.0,
+      "group_differences": {
+        "accuracy": 0.0,
+        "selection_rate": 0.036901,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.0
+      }
+    },
+    "self_employed": {
+      "source": "original",
+      "demographic_parity_difference": 0.016798,
+      "equalized_odds_difference": 0.0,
+      "group_differences": {
+        "accuracy": 0.0,
+        "selection_rate": 0.016798,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.0
+      }
+    }
+  },
+  "synthetic_sample_fairness": {
+    "education": {
+      "source": "synthetic",
+      "demographic_parity_difference": 0.010771,
+      "equalized_odds_difference": 0.014345,
+      "group_differences": {
+        "accuracy": 0.005473,
+        "selection_rate": 0.010771,
+        "false_positive_rate": 0.010362,
+        "false_negative_rate": 0.014345
+      }
+    },
+    "self_employed": {
+      "source": "synthetic",
+      "demographic_parity_difference": 0.005244,
+      "equalized_odds_difference": 0.005038,
+      "group_differences": {
+        "accuracy": 0.004684,
+        "selection_rate": 0.005244,
+        "false_positive_rate": 0.004237,
+        "false_negative_rate": 0.005038
+      }
+    }
+  },
+  "note": "Original real test data and synthetic records are evaluated separately so synthetic balancing never hides disparities on real applicant subgroups. Small group gaps do not prove absence of bias."
+}

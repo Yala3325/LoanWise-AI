@@ -1,14 +1,21 @@
 Feature,Mean_SHAP_Importance
-numeric__cibil_score,0.40006562782104915
-numeric__loan_term,0.05892982313102035
-numeric__loan_amount,0.015793451811234597
-numeric__income_annum,0.006196852890047749
-numeric__residential_assets_value,0.005326157296671704
-numeric__luxury_assets_value,0.005248569821686168
-numeric__commercial_assets_value,0.004181312974811707
-numeric__bank_asset_value,0.0025796194118995848
-numeric__no_of_dependents,0.002547540683277781
-categorical__education_Graduate,0.001019827711892667
-categorical__education_Not Graduate,0.0007096944236327736
-categorical__self_employed_No,0.0006321884154739084
-categorical__self_employed_Yes,0.000623797539184722
+numeric__cibil_score,0.45598180655029646
+numeric__emi_to_income,0.0640080301564147
+numeric__loan_to_income,0.03139857335186409
+numeric__assets_to_loan,0.004936372313330351
+categorical__self_employed_Yes,0.0
+categorical__self_employed_No,0.0
+categorical__education_Not Graduate,0.0
+categorical__education_Graduate,0.0
+numeric__loan_term,0.0
+numeric__no_of_dependents,0.0
+numeric__loan_amount,0.0
+numeric__income_annum,0.0
+numeric__luxury_assets_value,0.0
+numeric__commercial_assets_value,0.0
+numeric__residential_assets_value,0.0
+numeric__bank_asset_value,0.0
+numeric__estimated_annual_emi,0.0
+numeric__total_assets,0.0
+numeric__liquid_assets_to_loan,0.0
+numeric__income_per_dependent,0.0
