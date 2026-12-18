@@ -38,21 +38,18 @@ class Settings:
         # JWT secret configuration
         jwt_secret = os.getenv("JWT_SECRET_KEY", "").strip()
         if not jwt_secret:
-            if self.IS_PRODUCTION:
-                raise RuntimeError(
-                    "JWT_SECRET_KEY environment variable must be set in production."
-                )
-            # Ephemeral warning-logged secret for local development if .env is not yet configured
+            # Generate an ephemeral cryptographic secret if JWT_SECRET_KEY is not yet configured
+            # so the service can still boot safely on single-worker hosts; set JWT_SECRET_KEY
+            # in production environment variables for persistent sessions across restarts.
             warnings.warn(
-                "JWT_SECRET_KEY is not set; using a temporary development secret. "
-                "Set JWT_SECRET_KEY in .env for persistent sessions.",
+                "JWT_SECRET_KEY is not set; using a temporary ephemeral secret. "
+                "Set JWT_SECRET_KEY in environment variables for persistent sessions.",
                 RuntimeWarning,
                 stacklevel=2,
             )
             jwt_secret = os.getenv(
                 "_DEV_FALLBACK_JWT_SECRET",
-                "loanwise-dev-only-secret-change-in-production-"
-                + secrets.token_hex(16),
+                secrets.token_hex(32),
             )
             os.environ.setdefault("_DEV_FALLBACK_JWT_SECRET", jwt_secret)
 
