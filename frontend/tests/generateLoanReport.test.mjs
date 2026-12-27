@@ -231,3 +231,61 @@ test('throws clean errors when prediction result or applicant inputs are missing
     /without applicant input data/
   );
 });
+
+test('includes LIME, reliability indicator, EMI schedule summary, and stress analysis in PDF output', () => {
+  const out = generateLoanReportPdf({
+    result: {
+      prediction: 'Approved',
+      decision_status: 'Approved',
+      assessment_outcome: 'Predicted Approval',
+      reliability_indicator: 'High Data Support',
+      approval_probability: 93.4,
+      rejection_probability: 6.6,
+      model: 'Random Forest',
+      model_version: 'v3.0.0',
+      explanation: {
+        shap_explanation: SAMPLE_SHAP,
+        lime_explanation: [
+          { feature_condition: 'cibil_score > 710', lime_weight: 0.34, impact: 'Supports Approval' },
+        ],
+        shap_lime_comparison: { comparable_count: 1, agreement_count: 1, agreement_rate: 1 },
+        stability_summary: 'SHAP and LIME agreed in sign on 1 of 1 comparable top features.',
+      },
+      personalized_analysis: SAMPLE_ANALYSIS,
+    },
+    applicationData: BASE_APPLICATION,
+    emiSummary: {
+      annualRatePct: 9.5,
+      tenureYears: 10,
+      monthlyEmi: 129397.6,
+      totalInterest: 5527712,
+      totalRepayment: 15527712,
+      remainingMonthlyIncome: 187269,
+      debtToIncomePct: 31.06,
+    },
+    stressSummary: {
+      shocks: { incomeReductionPct: 20, expenseIncreasePct: 10, rateHikePct: 2.0 },
+      baseline: {
+        monthlyIncome: 416667,
+        monthlyEmi: 129397.6,
+        remainingMonthlyIncome: 187269,
+        debtToIncomePct: 31.06,
+      },
+      stressed: {
+        monthlyIncome: 333333.6,
+        monthlyEmi: 141100,
+        remainingMonthlyIncome: 82233.6,
+        debtToIncomePct: 42.33,
+      },
+      deltas: {
+        monthlyIncomeDelta: -83333.4,
+        monthlyEmiDelta: 11702.4,
+        remainingBalanceDelta: -105035.4,
+        dtiDeltaPct: 11.27,
+      },
+    },
+  });
+
+  assert.ok(out.pageCount >= 4);
+  assert.ok(out.arrayBuffer.byteLength > 60000);
+});

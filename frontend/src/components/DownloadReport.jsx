@@ -6,6 +6,8 @@ export default function DownloadReport({
   applicationData,
   user = null,
   simulationResult = null,
+  emiSummary = null,
+  stressSummary = null,
   shapChartRef = null,
   simChartRef = null,
   className = '',
@@ -51,6 +53,8 @@ export default function DownloadReport({
         applicationData,
         user: authorizedUser,
         simulationResult,
+        emiSummary,
+        stressSummary,
         chartImages: {
           shapChart,
           simChart,

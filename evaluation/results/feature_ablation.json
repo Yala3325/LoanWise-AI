@@ -1,0 +1,197 @@
+{
+  "experiments": [
+    {
+      "experiment": "Experiment A: Original 11 Features (With Luxury Assets)",
+      "feature_count": 13,
+      "accuracy": 0.984778,
+      "precision": 0.97963,
+      "recall": 0.996234,
+      "f1_score": 0.987862,
+      "roc_auc": 0.997749,
+      "brier_score": 0.017474,
+      "education_dpd": 0.048561,
+      "education_eod": 0.034197,
+      "top_features": [
+        {
+          "feature": "num__cibil_score",
+          "importance": 0.81069
+        },
+        {
+          "feature": "num__loan_term",
+          "importance": 0.06231
+        },
+        {
+          "feature": "num__loan_amount",
+          "importance": 0.02749
+        },
+        {
+          "feature": "num__income_annum",
+          "importance": 0.01807
+        },
+        {
+          "feature": "num__luxury_assets_value",
+          "importance": 0.0178
+        },
+        {
+          "feature": "num__residential_assets_value",
+          "importance": 0.01691
+        }
+      ]
+    },
+    {
+      "experiment": "Experiment B: 10 Raw Features (No Luxury Assets)",
+      "feature_count": 12,
+      "accuracy": 0.983607,
+      "precision": 0.979592,
+      "recall": 0.99435,
+      "f1_score": 0.986916,
+      "roc_auc": 0.997405,
+      "brier_score": 0.017188,
+      "education_dpd": 0.046224,
+      "education_eod": 0.034197,
+      "top_features": [
+        {
+          "feature": "num__cibil_score",
+          "importance": 0.82176
+        },
+        {
+          "feature": "num__loan_term",
+          "importance": 0.06384
+        },
+        {
+          "feature": "num__loan_amount",
+          "importance": 0.02803
+        },
+        {
+          "feature": "num__income_annum",
+          "importance": 0.01937
+        },
+        {
+          "feature": "num__commercial_assets_value",
+          "importance": 0.01825
+        },
+        {
+          "feature": "num__residential_assets_value",
+          "importance": 0.01753
+        }
+      ]
+    },
+    {
+      "experiment": "Experiment C: Reduced Redundant Features (Total Assets)",
+      "feature_count": 10,
+      "accuracy": 0.982436,
+      "precision": 0.977778,
+      "recall": 0.99435,
+      "f1_score": 0.985994,
+      "roc_auc": 0.998624,
+      "brier_score": 0.014979,
+      "education_dpd": 0.048561,
+      "education_eod": 0.015869,
+      "top_features": [
+        {
+          "feature": "num__cibil_score",
+          "importance": 0.84076
+        },
+        {
+          "feature": "num__loan_term",
+          "importance": 0.06786
+        },
+        {
+          "feature": "num__loan_amount",
+          "importance": 0.03262
+        },
+        {
+          "feature": "num__income_annum",
+          "importance": 0.02277
+        },
+        {
+          "feature": "num__total_assets",
+          "importance": 0.02149
+        },
+        {
+          "feature": "num__no_of_dependents",
+          "importance": 0.00818
+        }
+      ]
+    },
+    {
+      "experiment": "Experiment D: v3.0.0 Validated Ratios (19 Features)",
+      "feature_count": 19,
+      "accuracy": 0.996487,
+      "precision": 0.994382,
+      "recall": 1.0,
+      "f1_score": 0.997183,
+      "roc_auc": 0.999913,
+      "brier_score": 0.00603,
+      "education_dpd": 0.039226,
+      "education_eod": 0.00707,
+      "top_features": [
+        {
+          "feature": "numeric__cibil_score",
+          "importance": 0.79606
+        },
+        {
+          "feature": "numeric__emi_to_income",
+          "importance": 0.04758
+        },
+        {
+          "feature": "numeric__loan_to_income",
+          "importance": 0.02962
+        },
+        {
+          "feature": "numeric__loan_term",
+          "importance": 0.02882
+        },
+        {
+          "feature": "numeric__estimated_annual_emi",
+          "importance": 0.01465
+        },
+        {
+          "feature": "numeric__loan_to_asset_ratio",
+          "importance": 0.01436
+        }
+      ]
+    }
+  ],
+  "luxury_asset_sensitivity_low_cibil_410": {
+    "v1_legacy_catboost": [
+      {
+        "luxury_assets_value": 0,
+        "approval_prob_pct": 0.0
+      },
+      {
+        "luxury_assets_value": 5000000,
+        "approval_prob_pct": 0.0
+      },
+      {
+        "luxury_assets_value": 20000000,
+        "approval_prob_pct": 0.01
+      },
+      {
+        "luxury_assets_value": 40000000,
+        "approval_prob_pct": 0.01
+      }
+    ],
+    "v2_0_0_decision_tree": [
+      {
+        "luxury_assets_value": 0,
+        "approval_prob_pct": 0.0
+      },
+      {
+        "luxury_assets_value": 5000000,
+        "approval_prob_pct": 0.0
+      },
+      {
+        "luxury_assets_value": 20000000,
+        "approval_prob_pct": 0.0
+      },
+      {
+        "luxury_assets_value": 40000000,
+        "approval_prob_pct": 0.0
+      }
+    ],
+    "v3_0_0_no_luxury_feature": {
+      "fixed_approval_prob_pct": 0.08
+    }
+  }
+}

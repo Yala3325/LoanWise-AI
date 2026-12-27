@@ -57,6 +57,7 @@ export default function PersonalizedSuggestionsSection({
   activeConfig,
   simChartRef = null,
   onSimulationChange = null,
+  simulateFn = simulateLoanScenario,
 }) {
   const analysis = result?.personalized_analysis;
   const analysisError = result?.personalized_analysis_error;
@@ -90,7 +91,7 @@ export default function PersonalizedSuggestionsSection({
         loan_amount: Math.round(Number(nextLoan)),
         loan_term: Math.round(Number(nextTerm)),
       };
-      const response = await simulateLoanScenario(originalPayload, simulatedPayload);
+      const response = await simulateFn(originalPayload, simulatedPayload);
       setSimResult(response);
       if (typeof onSimulationChange === 'function') {
         onSimulationChange(response);

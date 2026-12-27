@@ -76,6 +76,12 @@ class AuthResponse(BaseModel):
     csrf_token: str
 
 
+class SessionStatusResponse(BaseModel):
+    authenticated: bool
+    user: Optional[UserResponse] = None
+    csrf_token: Optional[str] = None
+
+
 class MessageResponse(BaseModel):
     message: str
 

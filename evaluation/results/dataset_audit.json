@@ -1,0 +1,181 @@
+{
+  "datasets": {
+    "raw_kaggle_csv": {
+      "path": "dataset/raw/loan_approval_dataset.csv",
+      "rows": 4269,
+      "cols": 13,
+      "has_leading_whitespace_headers": true,
+      "duplicates_full_row": 0,
+      "duplicates_no_id": 0,
+      "missing_values_total": 0,
+      "negative_value_counts": {
+        "no_of_dependents": 0,
+        "income_annum": 0,
+        "loan_amount": 0,
+        "loan_term": 0,
+        "cibil_score": 0,
+        "residential_assets_value": 28,
+        "commercial_assets_value": 0,
+        "luxury_assets_value": 0,
+        "bank_asset_value": 0
+      }
+    },
+    "original_cleaned": {
+      "path": "dataset/raw/original_loan_dataset.csv",
+      "rows": 4269,
+      "cols": 13
+    },
+    "original_train_v2": {
+      "rows": 3415,
+      "class_counts": {
+        "Approved": 2125,
+        "Rejected": 1290
+      },
+      "negative_value_counts": {
+        "no_of_dependents": 0,
+        "income_annum": 0,
+        "loan_amount": 0,
+        "loan_term": 0,
+        "cibil_score": 0,
+        "residential_assets_value": 0,
+        "commercial_assets_value": 0,
+        "luxury_assets_value": 0,
+        "bank_asset_value": 0
+      }
+    },
+    "original_test_v2": {
+      "rows": 854,
+      "class_counts": {
+        "Approved": 531,
+        "Rejected": 323
+      }
+    },
+    "synthetic_dataset": {
+      "rows": 45731,
+      "cols": 12,
+      "class_counts": {
+        "Approved": 28272,
+        "Rejected": 17459
+      },
+      "used_in_active_v3_training": false
+    },
+    "combined_dataset": {
+      "rows": 50000,
+      "cols": 13
+    },
+    "legacy_processed_x_train": {
+      "rows": 3415,
+      "cols": 13
+    }
+  },
+  "split_integrity": {
+    "loan_id_overlap_train_test": 0,
+    "feature_vector_overlap_no_lux": 0,
+    "imbalance_ratio_majority_to_minority": 1.6466,
+    "approval_rate_pct": 62.22
+  },
+  "cibil_regime_separability": {
+    "cibil_lt_550_count": 1785,
+    "cibil_lt_550_approval_rate_pct": 10.36,
+    "cibil_ge_550_count": 2484,
+    "cibil_ge_550_approval_rate_pct": 99.48
+  },
+  "strong_correlations_abs_ge_0_5": [
+    {
+      "feature_a": "income_annum",
+      "feature_b": "loan_amount",
+      "pearson_r": 0.9275
+    },
+    {
+      "feature_a": "income_annum",
+      "feature_b": "residential_assets_value",
+      "pearson_r": 0.6368
+    },
+    {
+      "feature_a": "income_annum",
+      "feature_b": "commercial_assets_value",
+      "pearson_r": 0.6403
+    },
+    {
+      "feature_a": "income_annum",
+      "feature_b": "luxury_assets_value",
+      "pearson_r": 0.9291
+    },
+    {
+      "feature_a": "income_annum",
+      "feature_b": "bank_asset_value",
+      "pearson_r": 0.8511
+    },
+    {
+      "feature_a": "loan_amount",
+      "feature_b": "residential_assets_value",
+      "pearson_r": 0.5946
+    },
+    {
+      "feature_a": "loan_amount",
+      "feature_b": "commercial_assets_value",
+      "pearson_r": 0.6032
+    },
+    {
+      "feature_a": "loan_amount",
+      "feature_b": "luxury_assets_value",
+      "pearson_r": 0.8609
+    },
+    {
+      "feature_a": "loan_amount",
+      "feature_b": "bank_asset_value",
+      "pearson_r": 0.7881
+    },
+    {
+      "feature_a": "cibil_score",
+      "feature_b": "target",
+      "pearson_r": 0.7705
+    },
+    {
+      "feature_a": "residential_assets_value",
+      "feature_b": "luxury_assets_value",
+      "pearson_r": 0.5909
+    },
+    {
+      "feature_a": "residential_assets_value",
+      "feature_b": "bank_asset_value",
+      "pearson_r": 0.5274
+    },
+    {
+      "feature_a": "commercial_assets_value",
+      "feature_b": "luxury_assets_value",
+      "pearson_r": 0.5911
+    },
+    {
+      "feature_a": "commercial_assets_value",
+      "feature_b": "bank_asset_value",
+      "pearson_r": 0.5486
+    },
+    {
+      "feature_a": "luxury_assets_value",
+      "feature_b": "bank_asset_value",
+      "pearson_r": 0.7885
+    }
+  ],
+  "target_correlations": {
+    "no_of_dependents": -0.0181,
+    "income_annum": -0.0152,
+    "loan_amount": 0.0161,
+    "loan_term": -0.113,
+    "cibil_score": 0.7705,
+    "residential_assets_value": -0.0144,
+    "commercial_assets_value": 0.0082,
+    "luxury_assets_value": -0.0155,
+    "bank_asset_value": -0.0068
+  },
+  "categorical_distributions_raw": {
+    "education": {
+      "Graduate": 2144,
+      "Not Graduate": 2125
+    },
+    "self_employed": {
+      "Yes": 2150,
+      "No": 2119
+    }
+  }
+}

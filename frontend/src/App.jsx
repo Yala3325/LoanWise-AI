@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   BrowserRouter,
   Navigate,
@@ -30,6 +30,7 @@ import {
   Cpu,
   LogOut,
   UserCog,
+  BarChart3,
 } from 'lucide-react';
 
 import {
@@ -43,16 +44,31 @@ import {
 } from 'recharts';
 
 import { getAnalytics, checkBackend } from './api';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/useAuth';
+
+const COPYRIGHT_YEAR = new Date().getFullYear();
 import { ProtectedRoute } from './components/ProtectedRoute';
 import NewApplication from './NewApplication';
 import PredictionHistory from './PredictionHistory';
-import FairnessAnalysis from './FairnessAnalysis';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import AdminUsersPage from './pages/AdminUsersPage';
+
+const FairnessAnalysis = lazy(() => import('./FairnessAnalysis'));
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
+const GuestDemoPage = lazy(() => import('./pages/GuestDemoPage'));
+
+function PageFallback() {
+  return (
+    <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-[#F3E4D5] bg-[#FFFCF8] p-8 text-sm text-[#777777]">
+      <RefreshCw className="mr-2.5 h-4 w-4 animate-spin text-[#D96B27]" />
+      Loading module...
+    </div>
+  );
+}
 
 function PublicOnlyRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -90,7 +106,12 @@ function WorkspaceShell() {
     { name: 'New Application', path: '/apply', icon: FileText },
     { name: 'Prediction History', path: '/history', icon: History },
     { name: 'Fairness Analysis', path: '/fairness', icon: ShieldCheck },
-    ...(isAdmin ? [{ name: 'User Management', path: '/admin', icon: UserCog }] : []),
+    ...(isAdmin
+      ? [
+          { name: 'Model Performance', path: '/admin-analytics', icon: BarChart3 },
+          { name: 'User Management', path: '/admin', icon: UserCog },
+        ]
+      : []),
   ];
 
   const getActivePageName = () => {
@@ -98,6 +119,7 @@ function WorkspaceShell() {
     if (location.pathname === '/history') return 'Prediction History';
     if (location.pathname === '/fairness') return 'Fairness Analysis';
     if (location.pathname === '/settings') return 'Settings';
+    if (location.pathname === '/admin-analytics') return 'Model Performance';
     if (location.pathname === '/admin') return 'User Management';
     return 'Dashboard';
   };
@@ -129,8 +151,30 @@ function WorkspaceShell() {
   }, []);
 
   useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+    let active = true;
+    Promise.all([getAnalytics(), checkBackend()])
+      .then(([analyticsData, healthData]) => {
+        if (!active) return;
+        setAnalytics(analyticsData);
+        setHealthInfo(healthData);
+        setBackendStatus(healthData.status || 'Connected');
+        setError('');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setBackendStatus('Disconnected');
+        setError(
+          err.response?.data?.detail ||
+            'Unable to connect to the backend. Please check whether FastAPI is running.'
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleNavigation = (path) => {
     navigate(path);
@@ -231,7 +275,7 @@ function WorkspaceShell() {
             <div>
               <strong>AI Model Active</strong>
               <p>
-                {healthInfo?.model || 'CatBoost'}
+                {healthInfo?.model || 'Random Forest'}
                 {healthInfo?.model_version ? ` (${healthInfo.model_version})` : ''}
               </p>
             </div>
@@ -347,7 +391,14 @@ function WorkspaceShell() {
                 <PredictionHistory onBack={() => handleNavigation('/')} />
               }
             />
-            <Route path="/fairness" element={<FairnessAnalysis />} />
+            <Route
+              path="/fairness"
+              element={
+                <Suspense fallback={<PageFallback />}>
+                  <FairnessAnalysis />
+                </Suspense>
+              }
+            />
             <Route
               path="/settings"
               element={
@@ -367,6 +418,16 @@ function WorkspaceShell() {
               }
             />
             <Route
+              path="/admin-analytics"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <Suspense fallback={<PageFallback />}>
+                    <AdminDashboardPage />
+                  </Suspense>
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin"
               element={
                 <ProtectedRoute requireAdmin>
@@ -378,7 +439,7 @@ function WorkspaceShell() {
           </Routes>
 
           <footer className="footer">
-            <span>LoanWise AI © {new Date().getFullYear()}</span>
+            <span>LoanWise AI © {COPYRIGHT_YEAR}</span>
             <span>Explainable AI Loan Decision Support System</span>
           </footer>
         </div>
@@ -897,7 +958,7 @@ function SettingsPage({
           </div>
 
           <strong className="stat-value" style={{ fontSize: 22 }}>
-            {healthInfo?.model || 'CatBoost'}
+            {healthInfo?.model || 'Random Forest'}
           </strong>
 
           <p>Current prediction classifier</p>
@@ -1028,7 +1089,7 @@ function SettingsPage({
 
           <div>
             <span>Machine Learning</span>
-            <strong>CatBoost</strong>
+            <strong>{healthInfo?.model || 'Random Forest'}</strong>
           </div>
 
           <div>
@@ -1094,6 +1155,14 @@ function App() {
           />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route
+            path="/demo"
+            element={
+              <Suspense fallback={<PageFallback />}>
+                <GuestDemoPage />
+              </Suspense>
+            }
+          />
           <Route
             path="/*"
             element={

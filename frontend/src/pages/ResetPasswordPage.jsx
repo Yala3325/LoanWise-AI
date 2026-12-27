@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { evaluatePasswordStrength } from '@/pages/RegisterPage';
+import { evaluatePasswordStrength } from '@/utils/passwordStrength';
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();

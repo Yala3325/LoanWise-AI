@@ -4,7 +4,12 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
-from backend.auth.dependencies import get_client_ip, get_current_user, require_csrf
+from backend.auth.dependencies import (
+    get_client_ip,
+    get_current_user,
+    get_optional_user,
+    require_csrf,
+)
 from backend.auth.email_service import (
     EmailDeliveryError,
     EmailServiceNotConfiguredError,
@@ -18,6 +23,7 @@ from backend.auth.schemas import (
     MessageResponse,
     RegisterRequest,
     ResetPasswordRequest,
+    SessionStatusResponse,
     UserResponse,
 )
 from backend.auth.security import (
@@ -409,6 +415,32 @@ def logout(
 
     _clear_auth_cookies(response)
     return MessageResponse(message="Signed out successfully.")
+
+
+@router.get("/session", response_model=SessionStatusResponse)
+def get_session_status(
+    request: Request,
+    response: Response,
+    current_user: User | None = Depends(get_optional_user),
+):
+    """Non-throwing session probe used on public/guest routes to avoid console 401 noise."""
+    if current_user is None:
+        return SessionStatusResponse(
+            authenticated=False,
+            user=None,
+            csrf_token=None,
+        )
+
+    existing_csrf = request.cookies.get(settings.CSRF_COOKIE_NAME)
+    csrf_token = existing_csrf or generate_csrf_token()
+    if not existing_csrf:
+        _set_csrf_cookie(response, csrf_token, remember_me=False)
+
+    return SessionStatusResponse(
+        authenticated=True,
+        user=UserResponse.model_validate(current_user),
+        csrf_token=csrf_token,
+    )
 
 
 @router.get("/me", response_model=AuthResponse)

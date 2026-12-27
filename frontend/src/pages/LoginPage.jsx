@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail, Sparkles } from 'lucide-react';
 
 import { AuthLayout } from '@/components/AuthLayout';
 import { Alert } from '@/components/ui/alert';
@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/useAuth';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -170,11 +170,24 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-[#F3E4D5] text-center text-sm text-[#777777]">
+          <div className="mt-5 rounded-xl border border-[#F3E4D5] bg-[#FFF5EB] p-3.5 text-center">
+            <p className="text-xs font-semibold text-[#333333]">
+              Evaluating LoanWise AI as a reviewer or recruiter?
+            </p>
+            <Link
+              to="/demo"
+              className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#D96B27]/50 bg-white px-4 py-2.5 text-xs font-bold text-[#C85A17] transition hover:bg-[#FCE8D5]"
+            >
+              <Sparkles className="h-4 w-4" />
+              Try Live Demo (No Account Needed)
+            </Link>
+          </div>
+
+          <div className="mt-5 pt-4 border-t border-[#F3E4D5] text-center text-sm text-[#777777]">
             New to LoanWise AI?{' '}
             <Link
               to="/register"
-              className="font-bold text-[#F4A261] hover:underline"
+              className="font-bold text-[#C85A17] hover:underline"
             >
               Create Account
             </Link>

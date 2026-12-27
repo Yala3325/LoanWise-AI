@@ -407,6 +407,7 @@ def analyze_financial_consistency(
     income = float(raw_data.get("income_annum", 0) or 0)
     loan_amount = float(raw_data.get("loan_amount", 0) or 0)
     loan_term = float(raw_data.get("loan_term", 1) or 1)
+    cibil = float(raw_data.get("cibil_score", 0) or 0)
     total_assets = sum(float(raw_data.get(col, 0) or 0) for col in ASSET_FIELD_NAMES)
 
     loan_to_income = loan_amount / max(income, 1.0)
@@ -500,6 +501,11 @@ def analyze_financial_consistency(
                 model_reliability_warnings.append(
                     f"{rule['label']} ({val_str}) exceeds the training dataset range ({min_str} to {max_str}); model reliability may be reduced."
                 )
+
+    if 525 <= cibil <= 575:
+        model_reliability_warnings.append(
+            "CIBIL score sits near the synthetic training dataset boundary (550), where small tree threshold shifts can produce sharp or non-monotonic probability swings."
+        )
 
     return {
         "financial_metrics": {

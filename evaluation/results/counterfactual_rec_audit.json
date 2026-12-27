@@ -1,0 +1,113 @@
+{
+  "evaluated_profiles": 30,
+  "recommendation_metrics": {
+    "generation_success_rate_pct": 100.0,
+    "coverage_rate_pct": 100.0,
+    "duplicate_recommendation_rate_pct": 0.0,
+    "unsupported_or_unsafe_rate_pct": 0.0,
+    "distinct_title_sets_in_6_rubric_samples": 4,
+    "latency_mean_ms": 240.04,
+    "latency_p95_ms": 267.33,
+    "rubric_review_samples": [
+      {
+        "sample_index": 0,
+        "true_status": "Rejected",
+        "model_prediction": "Rejected",
+        "approval_prob_pct": 0.02,
+        "cibil_score": 538,
+        "key_improvement_titles": [
+          "Strengthen Your CIBIL Credit Profile",
+          "Optimize Repayment Tenure & EMI Burden"
+        ],
+        "strength_titles": [
+          "Solid Tangible Asset & Liquid Coverage"
+        ]
+      },
+      {
+        "sample_index": 1,
+        "true_status": "Rejected",
+        "model_prediction": "Rejected",
+        "approval_prob_pct": 0.02,
+        "cibil_score": 442,
+        "key_improvement_titles": [
+          "Strengthen Your CIBIL Credit Profile",
+          "Optimize Repayment Tenure & EMI Burden",
+          "Align Loan Amount with Annual Income",
+          "Strengthen Collateral & Liquid Reserves"
+        ],
+        "strength_titles": []
+      },
+      {
+        "sample_index": 5,
+        "true_status": "Rejected",
+        "model_prediction": "Rejected",
+        "approval_prob_pct": 0.02,
+        "cibil_score": 376,
+        "key_improvement_titles": [
+          "Strengthen Your CIBIL Credit Profile",
+          "Optimize Repayment Tenure & EMI Burden",
+          "Align Loan Amount with Annual Income"
+        ],
+        "strength_titles": [
+          "Solid Tangible Asset & Liquid Coverage"
+        ]
+      },
+      {
+        "sample_index": 15,
+        "true_status": "Approved",
+        "model_prediction": "Approved",
+        "approval_prob_pct": 99.86,
+        "cibil_score": 890,
+        "key_improvement_titles": [
+          "Optimize Repayment Tenure & EMI Burden"
+        ],
+        "strength_titles": [
+          "Strong Credit History (CIBIL Score)",
+          "Manageable Loan-to-Income Ratio",
+          "Solid Tangible Asset & Liquid Coverage"
+        ]
+      },
+      {
+        "sample_index": 16,
+        "true_status": "Approved",
+        "model_prediction": "Approved",
+        "approval_prob_pct": 99.77,
+        "cibil_score": 620,
+        "key_improvement_titles": [
+          "Strengthen Your CIBIL Credit Profile",
+          "Optimize Repayment Tenure & EMI Burden",
+          "Align Loan Amount with Annual Income"
+        ],
+        "strength_titles": [
+          "Solid Tangible Asset & Liquid Coverage"
+        ]
+      },
+      {
+        "sample_index": 20,
+        "true_status": "Approved",
+        "model_prediction": "Approved",
+        "approval_prob_pct": 99.9,
+        "cibil_score": 667,
+        "key_improvement_titles": [
+          "Strengthen Your CIBIL Credit Profile",
+          "Optimize Repayment Tenure & EMI Burden"
+        ],
+        "strength_titles": [
+          "Solid Tangible Asset & Liquid Coverage"
+        ]
+      }
+    ]
+  },
+  "counterfactual_metrics": {
+    "total_generated_scenarios": 78,
+    "schema_validity_rate_pct": 100.0,
+    "rejected_beneficial_feasibility_rate_pct": 100.0,
+    "no_beneficial_alternative_rate_pct": 33.33,
+    "avg_modified_features": 1.21,
+    "avg_normalized_l1_distance": 0.2848,
+    "avg_probability_gain_pp": 49.75,
+    "direct_inference_mismatches": 0,
+    "latency_mean_ms": 233.86,
+    "latency_p95_ms": 284.39
+  }
+}

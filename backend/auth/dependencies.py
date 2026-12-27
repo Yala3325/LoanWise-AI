@@ -122,6 +122,31 @@ def get_current_user(
     return user
 
 
+def get_optional_user(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> User | None:
+    """Resolve authenticated user when present, or return None without raising 401."""
+    cookie_token = request.cookies.get(settings.ACCESS_COOKIE_NAME)
+    token = cookie_token or _extract_bearer_token(request)
+    if not token:
+        return None
+    try:
+        payload = decode_access_token(token)
+    except InvalidTokenError:
+        return None
+    if payload.get("type") != "access" or not payload.get("sub"):
+        return None
+    try:
+        user_id = int(payload["sub"])
+    except (TypeError, ValueError):
+        return None
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None or not user.is_active:
+        return None
+    return user
+
+
 def require_admin(
     current_user: User = Depends(get_current_user),
 ) -> User:

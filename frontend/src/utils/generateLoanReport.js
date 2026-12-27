@@ -269,7 +269,10 @@ function drawChartImageSafe(doc, chartImage, y, maxHeight = 68, title = '') {
   doc.setDrawColor(...COLORS.border);
   doc.setLineWidth(0.25);
   doc.rect(xOffset - 1, cursorY - 1, drawW + 2, drawH + 2);
-  doc.addImage(chartImage.dataUrl, 'PNG', xOffset, cursorY, drawW, drawH);
+  const imgFormat = String(chartImage.dataUrl).startsWith('data:image/jpeg')
+    ? 'JPEG'
+    : 'PNG';
+  doc.addImage(chartImage.dataUrl, imgFormat, xOffset, cursorY, drawW, drawH, undefined, 'FAST');
   return cursorY + drawH + 6;
 }
 
@@ -450,6 +453,8 @@ export function generateLoanReportPdf({
   applicationData,
   user = null,
   simulationResult = null,
+  emiSummary = null,
+  stressSummary = null,
   chartImages = {},
   generatedAt = new Date(),
 }) {
@@ -460,7 +465,11 @@ export function generateLoanReportPdf({
     throw new Error('Cannot generate PDF report without applicant input data.');
   }
 
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
   registerUnicodeFonts(doc);
 
   const reportId = buildReportId(result, generatedAt);
@@ -493,11 +502,11 @@ export function generateLoanReportPdf({
   doc.text(String(result.prediction || 'Unknown').toUpperCase(), PAGE.marginLeft + 5, y + 14.5);
 
   doc.setFont(FONT_FAMILY, 'normal');
-  doc.setFontSize(8);
+  doc.setFontSize(7.6);
   doc.setTextColor(...COLORS.text);
   doc.text(
-    `Decision Status: ${result.decision_status || result.prediction}  |  Confidence: ${
-      result.confidence_level || 'Standard'
+    `Outcome: ${result.assessment_outcome || result.decision_status || result.prediction}  |  Reliability: ${
+      result.reliability_indicator || result.confidence_level || 'Standard'
     }`,
     PAGE.marginLeft + 5,
     y + 20.5
@@ -1042,6 +1051,121 @@ export function generateLoanReportPdf({
             effectiveComparison.simProb,
             y
           );
+  }
+
+  // LIME Local Explanations & Consistency Comparison (when available)
+  const limeItems = result?.explanation?.lime_explanation || [];
+  const slComparison = result?.explanation?.shap_lime_comparison;
+  if (limeItems.length > 0 || (slComparison && slComparison.comparable_count > 0)) {
+    y = ensureSpace(doc, y, 36);
+    y = drawSectionTitle(
+      doc,
+      'LIME Local Surrogate & SHAP-LIME Consistency',
+      result?.explanation?.stability_summary ||
+        'Top LIME local rule conditions and directional agreement with SHAP',
+      y
+    );
+
+    if (limeItems.length > 0) {
+      autoTable(doc, {
+        startY: y,
+        margin: { left: PAGE.marginLeft, right: PAGE.marginRight, top: PAGE.marginTop, bottom: PAGE.marginBottom },
+        theme: 'striped',
+        styles: { font: FONT_FAMILY, fontSize: 7.8, textColor: COLORS.text, cellPadding: 2.1 },
+        headStyles: { fillColor: COLORS.navy, textColor: COLORS.white, fontStyle: 'bold' },
+        head: [['LIME Local Condition', 'Weight', 'Impact Direction']],
+        body: limeItems.slice(0, 6).map((item) => [
+          String(item.feature_condition || '—'),
+          `${Number(item.lime_weight) > 0 ? '+' : ''}${Number(item.lime_weight).toFixed(4)}`,
+          String(item.impact || 'Neutral'),
+        ]),
+      });
+      y = doc.lastAutoTable.finalY + 5;
+    }
+  }
+
+  // EMI & Loan Affordability Analysis (when available)
+  if (emiSummary && typeof emiSummary === 'object') {
+    y = ensureSpace(doc, y, 42);
+    y = drawSectionTitle(
+      doc,
+      'EMI & Loan Affordability Analysis (Hypothetical Schedule)',
+      `Reducing-balance estimate at ${Number(emiSummary.annualRatePct || 0).toFixed(2)}% p.a. over ${emiSummary.tenureYears || 0} years`,
+      y
+    );
+
+    autoTable(doc, {
+      startY: y,
+      margin: { left: PAGE.marginLeft, right: PAGE.marginRight, top: PAGE.marginTop, bottom: PAGE.marginBottom },
+      theme: 'grid',
+      styles: { font: FONT_FAMILY, fontSize: 8.1, textColor: COLORS.text, cellPadding: 2.2 },
+      headStyles: { fillColor: COLORS.navy, textColor: COLORS.white, fontStyle: 'bold' },
+      head: [['Monthly EMI', 'Total Interest', 'Total Repayment', 'Remaining Balance', 'Debt-to-Income']],
+      body: [[
+        formatCurrencySafe(emiSummary.monthlyEmi),
+        formatCurrencySafe(emiSummary.totalInterest),
+        formatCurrencySafe(emiSummary.totalRepayment),
+        formatCurrencySafe(emiSummary.remainingMonthlyIncome),
+        emiSummary.debtToIncomePct !== null && emiSummary.debtToIncomePct !== undefined
+          ? `${Number(emiSummary.debtToIncomePct).toFixed(1)}%`
+          : 'N/A',
+      ]],
+    });
+    y = doc.lastAutoTable.finalY + 5;
+  }
+
+  // Financial Stress Simulation Summary (when available)
+  if (stressSummary && stressSummary.stressed && stressSummary.baseline) {
+    y = ensureSpace(doc, y, 44);
+    const shocks = stressSummary.shocks || {};
+    y = drawSectionTitle(
+      doc,
+      'Financial Stress Analysis Snapshot (Hypothetical Shock)',
+      `Shocks: -${shocks.incomeReductionPct || 0}% income, +${shocks.expenseIncreasePct || 0}% expenses, +${Number(shocks.rateHikePct || 0).toFixed(2)}% rate`,
+      y
+    );
+
+    autoTable(doc, {
+      startY: y,
+      margin: { left: PAGE.marginLeft, right: PAGE.marginRight, top: PAGE.marginTop, bottom: PAGE.marginBottom },
+      theme: 'grid',
+      styles: { font: FONT_FAMILY, fontSize: 8.0, textColor: COLORS.text, cellPadding: 2.2 },
+      headStyles: { fillColor: COLORS.blue, textColor: COLORS.white, fontStyle: 'bold' },
+      head: [['Metric', 'Baseline (Monthly)', 'Stressed (Monthly)', 'Net Delta']],
+      body: [
+        [
+          'Monthly Income',
+          formatCurrencySafe(stressSummary.baseline.monthlyIncome),
+          formatCurrencySafe(stressSummary.stressed.monthlyIncome),
+          formatCurrencySafe(stressSummary.deltas?.monthlyIncomeDelta),
+        ],
+        [
+          'Loan EMI',
+          formatCurrencySafe(stressSummary.baseline.monthlyEmi),
+          formatCurrencySafe(stressSummary.stressed.monthlyEmi),
+          `+${formatCurrencySafe(stressSummary.deltas?.monthlyEmiDelta)}`,
+        ],
+        [
+          'Remaining Balance',
+          formatCurrencySafe(stressSummary.baseline.remainingMonthlyIncome),
+          formatCurrencySafe(stressSummary.stressed.remainingMonthlyIncome),
+          formatCurrencySafe(stressSummary.deltas?.remainingBalanceDelta),
+        ],
+        [
+          'Debt-to-Income Ratio',
+          stressSummary.baseline.debtToIncomePct !== null
+            ? `${Number(stressSummary.baseline.debtToIncomePct).toFixed(1)}%`
+            : 'N/A',
+          stressSummary.stressed.debtToIncomePct !== null
+            ? `${Number(stressSummary.stressed.debtToIncomePct).toFixed(1)}%`
+            : 'N/A',
+          stressSummary.deltas?.dtiDeltaPct !== null
+            ? `${Number(stressSummary.deltas.dtiDeltaPct) >= 0 ? '+' : ''}${Number(stressSummary.deltas.dtiDeltaPct).toFixed(1)} pp`
+            : 'N/A',
+        ],
+      ],
+    });
+    y = doc.lastAutoTable.finalY + 5;
   }
 
   // Mandatory Report Disclaimer at the end

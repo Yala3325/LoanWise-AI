@@ -1,0 +1,95 @@
+{
+  "generated_at": "2026-12-27",
+  "bugs_targeted": 8,
+  "bugs_resolved_or_mitigated": 8,
+  "open_software_defects": 0,
+  "pytest_suite": {
+    "total": 84,
+    "passed": 84,
+    "failed": 0,
+    "skipped": 0,
+    "backend_coverage_percent": 64.2
+  },
+  "frontend_node_tests": {
+    "total": 19,
+    "passed": 19,
+    "failed": 0,
+    "skipped": 0
+  },
+  "frontend_oxlint": {
+    "warnings": 0,
+    "errors": 0
+  },
+  "frontend_vite_build": {
+    "passed": true,
+    "pdf_chunk_kb": 543.91
+  },
+  "playwright_e2e": {
+    "login_page_loaded": true,
+    "bug004_login_zero_401": true,
+    "guest_demo_profiles_loaded": true,
+    "bug004_demo_zero_401": true,
+    "bug001_enter_advances_step_not_submit": true,
+    "bug001_step4_paused_zero_requests": true,
+    "bug001_prev_next_preserved_zero_requests": true,
+    "bug001_single_submit_request": true,
+    "demo_prediction_rendered": true,
+    "shap_waterfall_rendered": true,
+    "shap_lime_comparison_rendered": true,
+    "bug005_lime_fidelity_badge_visible": true,
+    "personalized_suggestions_rendered": true,
+    "emi_calculator_rendered": true,
+    "stress_simulator_rendered": true,
+    "what_if_simulation_works": true,
+    "pdf_download_ok": true,
+    "pdf_downloaded_filename": "LoanWise-XAI_Report_LW-20261227-19350_2026-12-27.pdf",
+    "pdf_downloaded_bytes": 199358,
+    "bug007_pdf_optimized_under_1mb": true,
+    "registration_and_dashboard_ok": true,
+    "fairness_page_ok": true,
+    "history_page_ok": true,
+    "admin_model_performance_ok": true
+  },
+  "playwright_console_errors": 0,
+  "playwright_http_401_count": 0,
+  "responsive_viewports_passed": 7,
+  "responsive_viewports_total": 7,
+  "ml_v3_regression": {
+    "model_version": "v3.0.0",
+    "model_name": "Random Forest",
+    "test_samples": 854,
+    "accuracy": 0.996487,
+    "precision": 0.994382,
+    "recall": 1.0,
+    "f1_score": 0.997183,
+    "mcc": 0.992545,
+    "roc_auc": 0.999918,
+    "brier_score": 0.003287,
+    "warm_1row_latency_mean_ms": 14.39,
+    "warm_1row_latency_p95_ms": 15.26
+  },
+  "explain_concurrency": {
+    "warm_sequential_explain_mean_ms": 169.45,
+    "concurrent_4worker_explain_mean_ms": 823.65,
+    "concurrent_4worker_explain_p95_ms": 945.53,
+    "lime_r2_sample": 0.2629,
+    "lime_fidelity_warning_sample": true
+  },
+  "lighthouse": {
+    "login": {
+      "performance": 99.0,
+      "accessibility": 94.0,
+      "best-practices": 96.0,
+      "seo": 82.0,
+      "agentic-browsing": 50.0
+    },
+    "demo": {
+      "performance": 88.0,
+      "accessibility": 91.0,
+      "best-practices": 96.0,
+      "seo": 82.0,
+      "agentic-browsing": 50.0
+    }
+  },
+  "blocked_checks": []
+}

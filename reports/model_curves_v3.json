@@ -1,0 +1,74 @@
+{
+  "model_version": "v3.0.0",
+  "test_samples": 854,
+  "roc_curve": [
+    {
+      "fpr": 0.0,
+      "tpr": 0.0,
+      "threshold": 1.0
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.0019,
+      "threshold": 1.0
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.9887,
+      "threshold": 0.9363
+    },
+    {
+      "fpr": 0.0062,
+      "tpr": 0.9887,
+      "threshold": 0.9219
+    },
+    {
+      "fpr": 0.0062,
+      "tpr": 0.9962,
+      "threshold": 0.8024
+    },
+    {
+      "fpr": 0.0093,
+      "tpr": 0.9962,
+      "threshold": 0.7755
+    },
+    {
+      "fpr": 0.0093,
+      "tpr": 1.0,
+      "threshold": 0.6708
+    },
+    {
+      "fpr": 1.0,
+      "tpr": 1.0,
+      "threshold": 0.0
+    }
+  ],
+  "calibration_curve": [
+    {
+      "mean_predicted_prob": 0.0022,
+      "fraction_of_positives": 0.0
+    },
+    {
+      "mean_predicted_prob": 0.2005,
+      "fraction_of_positives": 0.0
+    },
+    {
+      "mean_predicted_prob": 0.6923,
+      "fraction_of_positives": 1.0
+    },
+    {
+      "mean_predicted_prob": 0.8142,
+      "fraction_of_positives": 0.75
+    },
+    {
+      "mean_predicted_prob": 0.9952,
+      "fraction_of_positives": 0.9962
+    }
+  ],
+  "confusion_matrix": {
+    "tn": 320,
+    "fp": 3,
+    "fn": 0,
+    "tp": 531
+  }
+}

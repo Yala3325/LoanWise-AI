@@ -1,0 +1,27 @@
+{
+  "feature_name_alignment": true,
+  "feature_count": 19,
+  "class_1_is_approved": true,
+  "shap_validation": {
+    "samples_tested": 25,
+    "expected_base_value": 0.5,
+    "max_additivity_error_vs_base_estimator_prob": 0.0,
+    "mean_additivity_error": 0.0,
+    "identical_repeat_deterministic": true,
+    "high_cibil_positive_direction_rate": 1.0,
+    "low_cibil_negative_direction_rate": 1.0,
+    "latency_mean_ms": 2.83,
+    "latency_p95_ms": 3.19
+  },
+  "lime_validation": {
+    "samples_tested": 8,
+    "surrogate_r2_mean": 0.2902,
+    "surrogate_r2_min": 0.112,
+    "seed_stability_top5_jaccard_mean": 0.4038,
+    "latency_mean_ms": 76.33
+  },
+  "shap_vs_lime_comparison": {
+    "top5_jaccard_overlap_mean": 0.5476,
+    "directional_agreement_rate_mean": 0.8125
+  }
+}

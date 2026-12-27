@@ -1,0 +1,9 @@
+# Optional evaluation, benchmarking, coverage, and PDF optimization tooling
+# Kept separate from production requirements.txt for lean Render builds
+pytest>=9.2.0
+pytest-cov>=7.1.0
+coverage>=7.18.0
+lightgbm>=4.7.0
+httpx>=0.28.1
+playwright>=1.58.0
+fonttools>=4.69.1

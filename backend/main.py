@@ -1,6 +1,7 @@
 
 import json
 import logging
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -20,10 +21,12 @@ from backend.auth.router import router as auth_router
 from backend.auth.security import SlidingWindowRateLimiter
 from backend.config import settings
 from backend.counterfactual_engine import simulate_what_if_scenario
+from backend.demo_router import router as demo_router
 from backend.explanation_service import _BACKGROUND_DF, explain_loan
 from backend.ml.preprocessing import evaluate_prediction_reliability
 from backend.ml.registry import load_active_model_bundle
 from backend.recommendation_engine import build_personalized_analysis
+from backend.runtime_state import record_prediction_latency, set_model_bundle_state
 from backend.seed_admin import ensure_initial_admin
 from backend.validation import (
     LoanApplication,
@@ -84,6 +87,16 @@ try:
         preprocessor.get_feature_names_out()
     )
     MODEL_AVAILABLE = True
+    set_model_bundle_state(
+        model=model,
+        preprocessor=preprocessor,
+        model_meta=model_meta,
+        reference_stats=reference_stats,
+        model_name=ACTIVE_MODEL_NAME,
+        model_version=ACTIVE_MODEL_VERSION,
+        feature_names=ACTIVE_FEATURE_NAMES,
+        model_available=True,
+    )
 except Exception:
     logger.exception("Failed to load active model bundle at startup.")
     model = None
@@ -94,6 +107,16 @@ except Exception:
     ACTIVE_MODEL_VERSION = "unavailable"
     ACTIVE_FEATURE_NAMES = []
     MODEL_AVAILABLE = False
+    set_model_bundle_state(
+        model=None,
+        preprocessor=None,
+        model_meta={},
+        reference_stats=None,
+        model_name="Unavailable",
+        model_version="unavailable",
+        feature_names=[],
+        model_available=False,
+    )
 
 
 # ==========================================
@@ -169,6 +192,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(admin_router)
+app.include_router(demo_router)
 
 
 # ==========================================
@@ -254,6 +278,13 @@ def save_prediction(data, prediction, probabilities, user_id=None):
 # ==========================================
 
 def format_history_record(record):
+    model_name = record.model_name or ACTIVE_MODEL_NAME
+    if model_name == ACTIVE_MODEL_NAME:
+        model_version = ACTIVE_MODEL_VERSION
+    elif "catboost" in model_name.lower():
+        model_version = "v1.0.0"
+    else:
+        model_version = "historical"
 
     return {
         "id": record.id,
@@ -271,7 +302,8 @@ def format_history_record(record):
         "prediction": record.prediction,
         "approval_probability": record.approval_probability,
         "rejection_probability": record.rejection_probability,
-        "model": record.model_name,
+        "model": model_name,
+        "model_version": model_version,
         "created_at": (
             record.created_at.isoformat()
             if record.created_at else None
@@ -327,6 +359,7 @@ def _run_loan_prediction(data: dict, user_id: int) -> tuple[dict, pd.DataFrame]:
             detail="The loan prediction model is currently unavailable. Please try again later.",
         )
 
+    start_time = time.perf_counter()
     try:
         processed_df = prepare_input(data)
     except Exception:
@@ -344,6 +377,9 @@ def _run_loan_prediction(data: dict, user_id: int) -> tuple[dict, pd.DataFrame]:
             status_code=500,
             detail="The prediction model could not evaluate this application right now.",
         )
+
+    latency_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
+    record_prediction_latency(latency_ms)
 
     prediction = 1 if float(probabilities[1]) >= 0.5 else 0
 
@@ -383,9 +419,14 @@ def _run_loan_prediction(data: dict, user_id: int) -> tuple[dict, pd.DataFrame]:
         ),
         "model": ACTIVE_MODEL_NAME,
         "model_version": ACTIVE_MODEL_VERSION,
+        "prediction_latency_ms": latency_ms,
         "decision_status": reliability["decision_status"],
+        "assessment_outcome": reliability["assessment_outcome"],
         "requires_manual_review": reliability["requires_manual_review"],
         "confidence_level": reliability["confidence_level"],
+        "reliability_indicator": reliability["reliability_indicator"],
+        "reliability_summary": reliability["reliability_summary"],
+        "threshold_distance": reliability["threshold_distance"],
         "review_reasons": reliability["review_reasons"],
         "financial_warnings": consistency["financial_warnings"],
         "model_reliability_warnings": consistency["model_reliability_warnings"],
@@ -431,7 +472,12 @@ def explain_prediction(
     response_payload, processed_df = _run_loan_prediction(data, current_user.id)
 
     try:
-        explanation = explain_loan(model, processed_df)
+        explanation = explain_loan(
+            model,
+            processed_df,
+            raw_data=data,
+            prepare_input_fn=prepare_input,
+        )
         shap_ok = explanation.get("shap_available", True)
         lime_ok = explanation.get("lime_available", True)
 
@@ -929,13 +975,15 @@ def fairness_analysis(_: User = Depends(get_current_user)):
             "false_positive_rate",
             "false_negative_rate"
         ]
+        optional_metric_columns = ["true_positive_rate"]
 
         # Convert metric values to numeric
-        for column in metric_columns:
-            df[column] = pd.to_numeric(
-                df[column],
-                errors="coerce"
-            )
+        for column in metric_columns + optional_metric_columns:
+            if column in df.columns:
+                df[column] = pd.to_numeric(
+                    df[column],
+                    errors="coerce"
+                )
 
         # Remove incomplete rows
         df = df.dropna(subset=required_columns)
@@ -946,12 +994,21 @@ def fairness_analysis(_: User = Depends(get_current_user)):
                 detail="No valid fairness records found."
             )
 
+        detailed_json = {}
+        detailed_path = REPORT_DIR / "fairness_detailed_report.json"
+        if detailed_path.exists():
+            try:
+                detailed_json = json.loads(detailed_path.read_text(encoding="utf-8")).get(
+                    "original_test_fairness", {}
+                )
+            except Exception:
+                detailed_json = {}
+
         # Group-wise fairness results
         group_results = []
 
         for _, row in df.iterrows():
-
-            group_results.append({
+            entry = {
                 "sensitive_attribute": str(
                     row["Sensitive_Attribute"]
                 ),
@@ -965,11 +1022,23 @@ def fairness_analysis(_: User = Depends(get_current_user)):
                 ),
                 "false_negative_rate": float(
                     row["false_negative_rate"]
-                )
-            })
+                ),
+            }
+            if "true_positive_rate" in df.columns and pd.notna(row["true_positive_rate"]):
+                entry["true_positive_rate"] = float(row["true_positive_rate"])
+            if "sample_size" in df.columns and pd.notna(row["sample_size"]):
+                entry["sample_size"] = int(row["sample_size"])
+            if "insufficient_data" in df.columns and pd.notna(row["insufficient_data"]):
+                entry["insufficient_data"] = bool(row["insufficient_data"])
+
+            group_results.append(entry)
 
         # Calculate metric gaps between groups
         fairness_summary = []
+
+        all_gap_metrics = list(metric_columns)
+        if "true_positive_rate" in df.columns:
+            all_gap_metrics.append("true_positive_rate")
 
         for attribute, group_df in df.groupby(
             "Sensitive_Attribute"
@@ -977,28 +1046,47 @@ def fairness_analysis(_: User = Depends(get_current_user)):
 
             metric_gaps = {}
 
-            for metric in metric_columns:
-
-                values = group_df[metric].tolist()
+            for metric in all_gap_metrics:
+                values = group_df[metric].dropna().tolist()
 
                 metric_gaps[metric] = round(
                     float(max(values) - min(values)),
                     6
                 ) if values else 0.0
 
+            attr_detail = detailed_json.get(str(attribute), {})
             fairness_summary.append({
                 "sensitive_attribute": str(attribute),
                 "group_count": int(len(group_df)),
-                "metric_gaps": metric_gaps
+                "metric_gaps": metric_gaps,
+                "demographic_parity_difference": attr_detail.get(
+                    "demographic_parity_difference", metric_gaps.get("selection_rate", 0.0)
+                ),
+                "equal_opportunity_difference": attr_detail.get(
+                    "equal_opportunity_difference", metric_gaps.get("true_positive_rate", 0.0)
+                ),
+                "equalized_odds_difference": attr_detail.get(
+                    "equalized_odds_difference",
+                    max(
+                        metric_gaps.get("true_positive_rate", 0.0),
+                        metric_gaps.get("false_positive_rate", 0.0),
+                    ),
+                ),
+                "insufficient_data_warning": bool(attr_detail.get("insufficient_data_warning", False)),
+                "small_sample_groups": attr_detail.get("small_sample_groups", []),
             })
 
         return {
             "status": "success",
             "report": "fairness_report.csv",
             "total_groups": len(group_results),
-            "metrics": metric_columns,
+            "metrics": all_gap_metrics,
             "group_results": group_results,
-            "fairness_summary": fairness_summary
+            "fairness_summary": fairness_summary,
+            "fairness_disclaimer": (
+                "Metrics are aggregated over evaluated subgroups on held-out test records without exposing individual applicants. "
+                "Low disparity across selected metrics does not guarantee absence of bias across unmeasured factors or subgroups."
+            ),
         }
 
     except HTTPException:

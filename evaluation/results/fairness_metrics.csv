@@ -1,0 +1,11 @@
+attribute,group,sample_size,accuracy,accuracy_95ci,precision,recall,f1_score,selection_rate,selection_rate_95ci,tpr,fpr,fnr,low_sample_warning
+education,Graduate,428,0.995327,0.9831–0.9987,0.992754,1.0,0.996364,0.64486,0.5984–0.6887,1.0,0.012987,0.0,False
+education,Not Graduate,426,0.997653,0.9868–0.9996,0.996124,1.0,0.998058,0.605634,0.5585–0.6509,1.0,0.005917,0.0,False
+self_employed,No,414,1.0,0.9908–1.0,1.0,1.0,1.0,0.630435,0.5829–0.6755,1.0,0.0,0.0,False
+self_employed,Yes,440,0.993182,0.9801–0.9977,0.989011,1.0,0.994475,0.620455,0.5743–0.6646,1.0,0.017647,0.0,False
+income_group,High Income (> 60L),354,1.0,0.9893–1.0,1.0,1.0,1.0,0.60452,0.5527–0.6541,1.0,0.0,0.0,False
+income_group,Low Income (< 25L),193,0.989637,0.963–0.9972,0.985075,1.0,0.992481,0.694301,0.626–0.755,1.0,0.032787,0.0,False
+income_group,Middle Income (25L-60L),307,0.996743,0.9818–0.9994,0.994624,1.0,0.997305,0.605863,0.5502–0.6589,1.0,0.008197,0.0,False
+asset_ownership_group,High Assets (> 1.5Cr),467,1.0,0.9918–1.0,1.0,1.0,1.0,0.614561,0.5697–0.6576,1.0,0.0,0.0,False
+asset_ownership_group,Minimal Assets (< 50L),131,0.977099,0.9348–0.9922,0.963855,1.0,0.981595,0.633588,0.5484–0.7112,1.0,0.058824,0.0,False
+asset_ownership_group,Moderate Assets (50L-1.5Cr),256,1.0,0.9852–1.0,1.0,1.0,1.0,0.640625,0.5802–0.6969,1.0,0.0,0.0,False

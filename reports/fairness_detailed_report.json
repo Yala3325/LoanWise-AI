@@ -3,10 +3,14 @@
     "education": {
       "source": "original",
       "demographic_parity_difference": 0.039226,
+      "equal_opportunity_difference": 0.0,
       "equalized_odds_difference": 0.00707,
+      "small_sample_groups": [],
+      "insufficient_data_warning": false,
       "group_differences": {
         "accuracy": 0.002325,
         "selection_rate": 0.039226,
+        "true_positive_rate": 0.0,
         "false_positive_rate": 0.00707,
         "false_negative_rate": 0.0
       }
@@ -14,11 +18,45 @@
     "self_employed": {
       "source": "original",
       "demographic_parity_difference": 0.00998,
+      "equal_opportunity_difference": 0.0,
       "equalized_odds_difference": 0.017647,
+      "small_sample_groups": [],
+      "insufficient_data_warning": false,
       "group_differences": {
         "accuracy": 0.006818,
         "selection_rate": 0.00998,
+        "true_positive_rate": 0.0,
         "false_positive_rate": 0.017647,
+        "false_negative_rate": 0.0
+      }
+    },
+    "income_group": {
+      "source": "original",
+      "demographic_parity_difference": 0.089781,
+      "equal_opportunity_difference": 0.0,
+      "equalized_odds_difference": 0.032787,
+      "small_sample_groups": [],
+      "insufficient_data_warning": false,
+      "group_differences": {
+        "accuracy": 0.010363,
+        "selection_rate": 0.089781,
+        "true_positive_rate": 0.0,
+        "false_positive_rate": 0.032787,
+        "false_negative_rate": 0.0
+      }
+    },
+    "asset_ownership_group": {
+      "source": "original",
+      "demographic_parity_difference": 0.026064,
+      "equal_opportunity_difference": 0.0,
+      "equalized_odds_difference": 0.058824,
+      "small_sample_groups": [],
+      "insufficient_data_warning": false,
+      "group_differences": {
+        "accuracy": 0.022901,
+        "selection_rate": 0.026064,
+        "true_positive_rate": 0.0,
+        "false_positive_rate": 0.058824,
         "false_negative_rate": 0.0
       }
     }
@@ -27,10 +65,14 @@
     "education": {
       "source": "synthetic",
       "demographic_parity_difference": 0.030456,
+      "equal_opportunity_difference": 0.017302,
       "equalized_odds_difference": 0.017302,
+      "small_sample_groups": [],
+      "insufficient_data_warning": false,
       "group_differences": {
         "accuracy": 0.01586,
         "selection_rate": 0.030456,
+        "true_positive_rate": 0.017302,
         "false_positive_rate": 0.013677,
         "false_negative_rate": 0.017302
       }
@@ -38,14 +80,48 @@
     "self_employed": {
       "source": "synthetic",
       "demographic_parity_difference": 0.003664,
+      "equal_opportunity_difference": 0.00112,
       "equalized_odds_difference": 0.002345,
+      "small_sample_groups": [],
+      "insufficient_data_warning": false,
       "group_differences": {
         "accuracy": 0.001565,
         "selection_rate": 0.003664,
+        "true_positive_rate": 0.00112,
         "false_positive_rate": 0.002345,
         "false_negative_rate": 0.00112
       }
+    },
+    "income_group": {
+      "source": "synthetic",
+      "demographic_parity_difference": 0.05257,
+      "equal_opportunity_difference": 0.006391,
+      "equalized_odds_difference": 0.012564,
+      "small_sample_groups": [],
+      "insufficient_data_warning": false,
+      "group_differences": {
+        "accuracy": 0.006352,
+        "selection_rate": 0.05257,
+        "true_positive_rate": 0.006391,
+        "false_positive_rate": 0.012564,
+        "false_negative_rate": 0.006391
+      }
+    },
+    "asset_ownership_group": {
+      "source": "synthetic",
+      "demographic_parity_difference": 0.056532,
+      "equal_opportunity_difference": 0.022399,
+      "equalized_odds_difference": 0.023144,
+      "small_sample_groups": [],
+      "insufficient_data_warning": false,
+      "group_differences": {
+        "accuracy": 0.022864,
+        "selection_rate": 0.056532,
+        "true_positive_rate": 0.022399,
+        "false_positive_rate": 0.023144,
+        "false_negative_rate": 0.022399
+      }
     }
   },
-  "note": "Original real test data and synthetic records are evaluated separately so synthetic balancing never hides disparities on real applicant subgroups. Small group gaps do not prove absence of bias."
+  "note": "Original real test data and synthetic records are evaluated separately so synthetic balancing never hides disparities on real applicant subgroups. Small group gaps do not prove absence of bias; limited metrics alone cannot guarantee fairness."
 }

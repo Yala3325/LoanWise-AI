@@ -1,0 +1,16 @@
+{
+  "login": {
+    "performance": 99.0,
+    "accessibility": 94.0,
+    "best-practices": 96.0,
+    "seo": 82.0,
+    "agentic-browsing": 50.0
+  },
+  "demo": {
+    "performance": 88.0,
+    "accessibility": 91.0,
+    "best-practices": 96.0,
+    "seo": 82.0,
+    "agentic-browsing": 50.0
+  }
+}

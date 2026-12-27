@@ -1,0 +1,73 @@
+{
+  "total_scenarios": 120,
+  "approved_count": 85,
+  "rejected_count": 35,
+  "manual_review_count": 17,
+  "reliability_distribution": {
+    "High Data Support": 57,
+    "Limited Data Support": 12,
+    "Outside Validated Range": 51
+  },
+  "repeatability_mismatches_out_of_20": 0,
+  "unexpected_behavior_flags": [],
+  "oat_cibil_sweep": [
+    {
+      "cibil_score": 350,
+      "approval_prob_pct": 0.21
+    },
+    {
+      "cibil_score": 450,
+      "approval_prob_pct": 0.21
+    },
+    {
+      "cibil_score": 520,
+      "approval_prob_pct": 0.23
+    },
+    {
+      "cibil_score": 560,
+      "approval_prob_pct": 99.5
+    },
+    {
+      "cibil_score": 620,
+      "approval_prob_pct": 99.83
+    },
+    {
+      "cibil_score": 720,
+      "approval_prob_pct": 99.86
+    },
+    {
+      "cibil_score": 820,
+      "approval_prob_pct": 99.86
+    },
+    {
+      "cibil_score": 890,
+      "approval_prob_pct": 99.86
+    }
+  ],
+  "oat_loan_amount_sweep_at_cibil_560": [
+    {
+      "loan_amount": 500000,
+      "approval_prob_pct": 98.77
+    },
+    {
+      "loan_amount": 2000000,
+      "approval_prob_pct": 98.93
+    },
+    {
+      "loan_amount": 5000000,
+      "approval_prob_pct": 99.43
+    },
+    {
+      "loan_amount": 12000000,
+      "approval_prob_pct": 99.41
+    },
+    {
+      "loan_amount": 25000000,
+      "approval_prob_pct": 53.19
+    },
+    {
+      "loan_amount": 45000000,
+      "approval_prob_pct": 64.35
+    }
+  ]
+}

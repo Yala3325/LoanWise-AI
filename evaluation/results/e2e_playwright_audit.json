@@ -1,0 +1,85 @@
+{
+  "browser": "Microsoft Edge (Headless via Playwright)",
+  "checks": {
+    "login_page_loaded": true,
+    "guest_demo_profiles_loaded": true,
+    "wizard_step4_review_pause_ok": false,
+    "wizard_step3_auto_submit_bug_reproduced": true,
+    "demo_prediction_rendered": true,
+    "shap_waterfall_rendered": true,
+    "shap_lime_comparison_rendered": true,
+    "personalized_suggestions_rendered": true,
+    "emi_calculator_rendered": true,
+    "stress_simulator_rendered": true,
+    "what_if_simulation_works": true,
+    "pdf_download_ok": true,
+    "pdf_downloaded_filename": "LoanWise-XAI_Report_LW-20261227-39440_2026-12-27.pdf",
+    "pdf_downloaded_bytes": 8209666,
+    "registration_and_dashboard_ok": true,
+    "fairness_page_ok": true,
+    "history_page_ok": true,
+    "admin_model_performance_ok": true
+  },
+  "responsive_viewports": [
+    {
+      "viewport_px": 320,
+      "scroll_width": 320,
+      "inner_width": 320,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 375,
+      "scroll_width": 375,
+      "inner_width": 375,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 400,
+      "scroll_width": 400,
+      "inner_width": 400,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 768,
+      "scroll_width": 768,
+      "inner_width": 768,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 1024,
+      "scroll_width": 1024,
+      "inner_width": 1024,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 1366,
+      "scroll_width": 1366,
+      "inner_width": 1366,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 1920,
+      "scroll_width": 1920,
+      "inner_width": 1920,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    }
+  ],
+  "console_errors_count": 6,
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "page_errors_count": 0,
+  "page_errors": []
+}

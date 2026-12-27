@@ -1,0 +1,97 @@
+{
+  "environment": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python_version": "3.14.0",
+    "cpu_count": 12,
+    "processor": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel"
+  },
+  "benchmarks": [
+    {
+      "operation": "Backend Cold Import",
+      "n": 1,
+      "min_ms": 2448.63,
+      "max_ms": 2448.63,
+      "mean_ms": 2448.63,
+      "median_ms": 2448.63,
+      "p95_ms": 2448.63,
+      "p99_ms": 2448.63
+    },
+    {
+      "operation": "Model Bundle Warm Load",
+      "n": 1,
+      "min_ms": 88.7,
+      "max_ms": 88.7,
+      "mean_ms": 88.7,
+      "median_ms": 88.7,
+      "p95_ms": 88.7,
+      "p99_ms": 88.7
+    },
+    {
+      "operation": "Single Prediction + Preprocessing",
+      "n": 30,
+      "min_ms": 42.31,
+      "max_ms": 57.95,
+      "mean_ms": 45.85,
+      "median_ms": 44.94,
+      "p95_ms": 54.46,
+      "p99_ms": 56.99
+    },
+    {
+      "operation": "Explainability (SHAP + LIME + Sensitivity)",
+      "n": 5,
+      "min_ms": 271.11,
+      "max_ms": 323.91,
+      "mean_ms": 290.88,
+      "median_ms": 282.53,
+      "p95_ms": 318.35,
+      "p99_ms": 323.91
+    },
+    {
+      "operation": "Recommendation + Counterfactuals",
+      "n": 20,
+      "min_ms": 200.79,
+      "max_ms": 244.17,
+      "mean_ms": 213.05,
+      "median_ms": 208.93,
+      "p95_ms": 226.45,
+      "p99_ms": 240.63
+    },
+    {
+      "operation": "What-If Simulation",
+      "n": 20,
+      "min_ms": 50.57,
+      "max_ms": 65.17,
+      "mean_ms": 54.5,
+      "median_ms": 52.4,
+      "p95_ms": 63.27,
+      "p99_ms": 64.79
+    },
+    {
+      "operation": "Concurrent /demo/explain (4 workers x 8)",
+      "n": 8,
+      "min_ms": 1476.49,
+      "max_ms": 2375.55,
+      "mean_ms": 2080.01,
+      "median_ms": 2128.64,
+      "p95_ms": 2367.43,
+      "p99_ms": 2375.55
+    }
+  ],
+  "api_cold_request_ms": 566.15,
+  "concurrent_success_count": "8/8",
+  "model_load_peak_tracemalloc_kb": 5248.37,
+  "pdf_test_suite_5_cases_ms": 649.85,
+  "frontend_total_dist_assets_kb": 3842.47,
+  "frontend_dist_assets_kb": {
+    "AdminDashboardPage-7cYnoy-b.js": 35.7,
+    "chartExport-CLMupDuC.js": 1.39,
+    "FairnessAnalysis-ztTC9IwF.js": 17.38,
+    "generateLoanReport-DajUWfZE.js": 2345.74,
+    "GuestDemoPage-DHQ_aFsG.js": 5.34,
+    "html2canvas-DSwQVy5A.js": 194.55,
+    "index-B5nF4-tv.css": 58.26,
+    "index-DKN1ppFB.js": 995.59,
+    "index.es-CYzOBGKV.js": 156.86,
+    "purify.es-DpYQ8KxK.js": 31.66
+  }
+}

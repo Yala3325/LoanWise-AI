@@ -6,15 +6,15 @@ numeric__cibil_score > 747.00,0.5294460388873358,Supports Approval
 categorical__education_Not Graduate <= 0.00,0.023321388317478528,Supports Approval
 2.00 < numeric__no_of_dependents <= 4.00,0.019998341665964144,Supports Approval
 numeric__liquid_assets_to_loan <= 0.24,0.018834054404095236,Supports Approval
-numeric__income_annum > 7500000.00,-0.01718603761166129,Supports Rejection
+numeric__income_annum > 7500000.00,-0.017186037611661292,Supports Rejection
 2300000.00 < numeric__bank_asset_value <= 4500000.00,0.01684185970075064,Supports Approval
-0.00 < categorical__education_Graduate <= 1.00,-0.015446834833049495,Supports Rejection
-numeric__loan_amount > 21400000.00,-0.010785648776564032,Supports Rejection
-3.00 < numeric__loan_to_income <= 3.48,-0.008867175034771375,Supports Rejection
-0.00 < categorical__self_employed_No <= 1.00,0.007863041534877518,Supports Approval
-1460000.00 < numeric__income_per_person <= 2500000.00,0.006174275000491939,Supports Approval
-numeric__residential_assets_value > 11200000.00,0.005204436901982775,Supports Approval
-categorical__self_employed_Yes <= 0.00,-0.004669663124783305,Supports Rejection
-2346470.30 < numeric__estimated_annual_emi <= 3801720.02,0.0038199405832742912,Supports Approval
-0.87 < numeric__loan_to_asset_ratio <= 1.16,-0.0015907251526730553,Supports Rejection
-15400000.00 < numeric__total_assets <= 24800000.00,0.0009492919170475626,Supports Approval
+0.00 < categorical__education_Graduate <= 1.00,-0.015446834833049499,Supports Rejection
+numeric__loan_amount > 21400000.00,-0.010785648776564035,Supports Rejection
+3.00 < numeric__loan_to_income <= 3.48,-0.008867175034771378,Supports Rejection
+0.00 < categorical__self_employed_No <= 1.00,0.007863041534877515,Supports Approval
+1460000.00 < numeric__income_per_person <= 2500000.00,0.006174275000491941,Supports Approval
+numeric__residential_assets_value > 11200000.00,0.0052044369019827764,Supports Approval
+categorical__self_employed_Yes <= 0.00,-0.004669663124783304,Supports Rejection
+2346470.30 < numeric__estimated_annual_emi <= 3801720.02,0.003819940583274294,Supports Approval
+0.87 < numeric__loan_to_asset_ratio <= 1.16,-0.0015907251526730533,Supports Rejection
+15400000.00 < numeric__total_assets <= 24800000.00,0.0009492919170475582,Supports Approval

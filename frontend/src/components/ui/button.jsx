@@ -8,15 +8,15 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-[#F4A261] text-white shadow-sm hover:bg-[#EE944D] active:scale-[0.99]',
+          'bg-[#D96B27] text-white shadow-sm hover:bg-[#C0581A] active:scale-[0.99]',
         soft:
           'bg-[#FCE8D5] text-[#333333] border border-[#F3E4D5] hover:bg-[#F9DEC4]',
         outline:
-          'border border-[#F3E4D5] bg-[#FFFFFF] text-[#333333] hover:bg-[#FFF5EB] hover:border-[#F4A261]',
+          'border border-[#F3E4D5] bg-[#FFFFFF] text-[#333333] hover:bg-[#FFF5EB] hover:border-[#D96B27]',
         ghost:
           'text-[#333333] hover:bg-[#FFF5EB]',
         link:
-          'text-[#F4A261] underline-offset-4 hover:underline p-0 h-auto font-semibold',
+          'text-[#C85A17] underline-offset-4 hover:underline p-0 h-auto font-semibold',
       },
       size: {
         default: 'h-11 px-5 py-2.5',
@@ -44,4 +44,4 @@ const Button = React.forwardRef(
 
 Button.displayName = 'Button';
 
-export { Button, buttonVariants };
+export { Button };

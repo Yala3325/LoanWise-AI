@@ -32,13 +32,19 @@ const METRICS = [
     key: 'accuracy',
     title: 'Accuracy',
     description: 'Correct predictions across groups',
-    color: '#F4A261',
+    color: '#D96B27',
   },
   {
     key: 'selection_rate',
     title: 'Selection Rate',
     description: 'Percentage of applicants approved',
-    color: '#F7B884',
+    color: '#F4A261',
+  },
+  {
+    key: 'true_positive_rate',
+    title: 'True Positive Rate',
+    description: 'Correct approval recall across qualified applicants',
+    color: '#0F766E',
   },
   {
     key: 'false_positive_rate',
@@ -54,8 +60,16 @@ const METRICS = [
   },
 ];
 
+const ATTRIBUTE_LABELS = {
+  education: 'Education',
+  self_employed: 'Employment Status',
+  income_group: 'Income Brackets',
+  asset_ownership_group: 'Asset Ownership Groups',
+};
+
 function FairnessAnalysis() {
   const [data, setData] = useState(null);
+  const [selectedAttribute, setSelectedAttribute] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -83,7 +97,30 @@ function FairnessAnalysis() {
   };
 
   useEffect(() => {
-    loadFairness();
+    let active = true;
+    getFairness()
+      .then((response) => {
+        if (!active) return;
+        if (response.status !== 'success') {
+          throw new Error('Unable to load fairness report.');
+        }
+        setData(response);
+        setError('');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err.response?.data?.detail ||
+            err.message ||
+            'Unable to connect to backend.'
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const formatPercent = (value) =>
@@ -158,6 +195,13 @@ function FairnessAnalysis() {
       color: 'purple',
     },
   ];
+
+  const visibleGroups = (data?.group_results || []).filter(
+    (item) => selectedAttribute === 'all' || item.sensitive_attribute === selectedAttribute
+  );
+  const availableAttributes = Array.from(
+    new Set((data?.group_results || []).map((item) => item.sensitive_attribute))
+  );
 
   const education = (data?.group_results || []).filter(
     (item) => item.sensitive_attribute === 'education'
@@ -499,6 +543,37 @@ function FairnessAnalysis() {
         </div>
       </section>
 
+      {/* Attribute Filter Bar */}
+      {availableAttributes.length > 0 && (
+        <section className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedAttribute('all')}
+            className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+              selectedAttribute === 'all'
+                ? 'border-[#D96B27] bg-[#FCE8D5] text-[#333333]'
+                : 'border-[#F3E4D5] bg-white text-[#555555] hover:bg-[#FFF5EB]'
+            }`}
+          >
+            All Subgroup Dimensions ({availableAttributes.length})
+          </button>
+          {availableAttributes.map((attr) => (
+            <button
+              key={attr}
+              type="button"
+              onClick={() => setSelectedAttribute(attr)}
+              className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                selectedAttribute === attr
+                  ? 'border-[#D96B27] bg-[#FCE8D5] text-[#333333]'
+                  : 'border-[#F3E4D5] bg-white text-[#555555] hover:bg-[#FFF5EB]'
+              }`}
+            >
+              {ATTRIBUTE_LABELS[attr] || attr.replaceAll('_', ' ')}
+            </button>
+          ))}
+        </section>
+      )}
+
       {/* Group-wise Results */}
       <section className="overflow-hidden rounded-2xl border border-[#F3E4D5] bg-[#FFFCF8] shadow-sm">
         <div className="border-b border-[#F3E4D5] p-5">
@@ -507,35 +582,47 @@ function FairnessAnalysis() {
           </h3>
 
           <p className="mt-1 text-xs text-[#777777]">
-            Detailed performance for each applicant group.
+            Aggregated subgroup metrics across Education, Employment, Income, and Asset tiers (minimum 30 samples recommended per group).
           </p>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-[880px] text-left text-sm">
             <thead className="bg-[#FFF5EB] text-xs uppercase text-[#777777]">
               <tr>
                 <th className="px-5 py-4">Attribute</th>
                 <th className="px-5 py-4">Group</th>
+                <th className="px-5 py-4">Sample Size</th>
                 <th className="px-5 py-4">Accuracy</th>
                 <th className="px-5 py-4">Selection Rate</th>
+                <th className="px-5 py-4">True Positive</th>
                 <th className="px-5 py-4">False Positive</th>
                 <th className="px-5 py-4">False Negative</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-[#F3E4D5]">
-              {data?.group_results?.map((item, index) => (
+              {visibleGroups.map((item, index) => (
                 <tr
                   key={`${item.sensitive_attribute}-${item.group}-${index}`}
                   className="transition hover:bg-[#FFF5EB]"
                 >
                   <td className="px-5 py-4 font-semibold capitalize text-[#333333]">
-                    {item.sensitive_attribute.replace('_', ' ')}
+                    {ATTRIBUTE_LABELS[item.sensitive_attribute] ||
+                      item.sensitive_attribute.replaceAll('_', ' ')}
                   </td>
 
                   <td className="px-5 py-4 font-medium text-[#333333]">
-                    {item.group}
+                    <span>{item.group}</span>
+                    {item.insufficient_data && (
+                      <span className="ml-2 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                        Low Sample (&lt;30)
+                      </span>
+                    )}
+                  </td>
+
+                  <td className="px-5 py-4 text-[#555555]">
+                    {item.sample_size !== undefined ? item.sample_size : '—'}
                   </td>
 
                   <td className="px-5 py-4 font-semibold text-[#333333]">
@@ -544,6 +631,12 @@ function FairnessAnalysis() {
 
                   <td className="px-5 py-4 text-[#777777]">
                     {formatPercent(item.selection_rate)}
+                  </td>
+
+                  <td className="px-5 py-4 text-emerald-700 font-semibold">
+                    {item.true_positive_rate !== undefined
+                      ? formatPercent(item.true_positive_rate)
+                      : '—'}
                   </td>
 
                   <td className="px-5 py-4 text-[#777777]">
@@ -563,22 +656,23 @@ function FairnessAnalysis() {
       {/* Metric Gap Comparison */}
       <section className="rounded-2xl border border-[#F3E4D5] bg-[#FFFCF8] p-5 shadow-sm">
         <h3 className="font-bold text-[#333333]">
-          Fairness Metric Differences
+          Fairness Disparity Summary (Fairlearn)
         </h3>
 
         <p className="mb-4 mt-1 text-xs text-[#777777]">
-          Maximum absolute difference between groups for each attribute.
+          Demographic Parity Difference, Equal Opportunity Difference (TPR gap), and Equalized Odds Difference per dimension.
         </p>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[650px] text-left text-sm">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-[#FFF5EB] text-xs uppercase text-[#777777]">
               <tr>
                 <th className="px-4 py-3">Attribute</th>
-                <th className="px-4 py-3">Accuracy</th>
-                <th className="px-4 py-3">Selection Rate</th>
-                <th className="px-4 py-3">False Positive</th>
-                <th className="px-4 py-3">False Negative</th>
+                <th className="px-4 py-3">Demographic Parity Diff</th>
+                <th className="px-4 py-3">Equal Opportunity Diff</th>
+                <th className="px-4 py-3">Equalized Odds Diff</th>
+                <th className="px-4 py-3">Accuracy Gap</th>
+                <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
 
@@ -586,14 +680,41 @@ function FairnessAnalysis() {
               {data?.fairness_summary?.map((item) => (
                 <tr key={item.sensitive_attribute}>
                   <td className="px-4 py-3 font-semibold capitalize text-[#333333]">
-                    {item.sensitive_attribute.replace('_', ' ')}
+                    {ATTRIBUTE_LABELS[item.sensitive_attribute] ||
+                      item.sensitive_attribute.replaceAll('_', ' ')}
                   </td>
 
-                  {METRICS.map((metric) => (
-                    <td key={metric.key} className="px-4 py-3 font-medium text-[#777777]">
-                      {formatGap(item.metric_gaps?.[metric.key])}
-                    </td>
-                  ))}
+                  <td className="px-4 py-3 font-medium text-[#333333]">
+                    {formatGap(
+                      item.demographic_parity_difference ?? item.metric_gaps?.selection_rate
+                    )}
+                  </td>
+
+                  <td className="px-4 py-3 font-medium text-[#333333]">
+                    {formatGap(
+                      item.equal_opportunity_difference ?? item.metric_gaps?.true_positive_rate
+                    )}
+                  </td>
+
+                  <td className="px-4 py-3 font-medium text-[#333333]">
+                    {formatGap(item.equalized_odds_difference)}
+                  </td>
+
+                  <td className="px-4 py-3 font-medium text-[#777777]">
+                    {formatGap(item.metric_gaps?.accuracy)}
+                  </td>
+
+                  <td className="px-4 py-3">
+                    {item.insufficient_data_warning ? (
+                      <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                        Small Subgroup Warning
+                      </span>
+                    ) : (
+                      <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                        Adequate Samples
+                      </span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

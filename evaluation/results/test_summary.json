@@ -1,0 +1,50 @@
+{
+  "pytest_combined": {
+    "exit_code": 0,
+    "summary_line": "78 passed, 38 warnings in 18.54s"
+  },
+  "frontend_node_tests": {
+    "exit_code": 0,
+    "pass_count": 19,
+    "fail_count": 0
+  },
+  "frontend_oxlint": {
+    "exit_code": 0,
+    "summary": [
+      "Found 10 warnings and 0 errors."
+    ]
+  },
+  "frontend_vite_build": {
+    "exit_code": 0,
+    "summary": [
+      "\u001b[32m\u2713 built in 549ms\u001b[39m"
+    ]
+  },
+  "playwright_e2e": {
+    "login_page_loaded": true,
+    "guest_demo_profiles_loaded": true,
+    "wizard_step4_review_pause_ok": false,
+    "wizard_step3_auto_submit_bug_reproduced": true,
+    "demo_prediction_rendered": true,
+    "shap_waterfall_rendered": true,
+    "shap_lime_comparison_rendered": true,
+    "personalized_suggestions_rendered": true,
+    "emi_calculator_rendered": true,
+    "stress_simulator_rendered": true,
+    "what_if_simulation_works": true,
+    "pdf_download_ok": true,
+    "pdf_downloaded_filename": "LoanWise-XAI_Report_LW-20261227-39440_2026-12-27.pdf",
+    "pdf_downloaded_bytes": 8209666,
+    "registration_and_dashboard_ok": true,
+    "fairness_page_ok": true,
+    "history_page_ok": true,
+    "admin_model_performance_ok": true
+  },
+  "responsive_viewports_passed": 7,
+  "responsive_viewports_total": 7,
+  "blocked_checks": [
+    "LightGBM comparison (lightgbm missing)",
+    "Automated Python code coverage (pytest-cov/coverage missing)",
+    "Lighthouse web audit (lighthouse CLI not installed)"
+  ]
+}

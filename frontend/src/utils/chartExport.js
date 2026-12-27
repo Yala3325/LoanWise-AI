@@ -4,7 +4,7 @@
  */
 export async function exportChartToPng(
   containerElement,
-  { scale = 2, backgroundColor = '#FFFFFF' } = {}
+  { scale = 1.5, backgroundColor = '#FFFFFF', format = 'image/jpeg', quality = 0.88 } = {}
 ) {
   if (
     typeof window === 'undefined' ||
@@ -72,10 +72,11 @@ export async function exportChartToPng(
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
     return {
-      dataUrl: canvas.toDataURL('image/png'),
+      dataUrl: canvas.toDataURL(format, quality),
       width,
       height,
       aspectRatio: width / height,
+      format,
     };
   } catch {
     return null;

@@ -101,7 +101,29 @@ Standalone endpoints:
 
 ### Downloadable PDF Assessment Report
 - Client-side multi-page A4 PDF generation via `jsPDF` and `jsPDF-AutoTable` (`frontend/src/utils/generateLoanReport.js`, `frontend/src/components/DownloadReport.jsx`, and `frontend/src/utils/chartExport.js`).
+- Includes applicant parameters, prediction reliability tier, SHAP & LIME summaries, personalized suggestions, counterfactual comparisons, EMI & affordability schedule summary, Financial Stress simulation snapshot, and official disclaimer.
 - Embeds Unicode `DejaVuSans` fonts supporting the `₹` symbol (`frontend/src/assets/fonts/dejavuFonts.js`), Indian numbering format, dark-blue/white banking styling, exported Recharts/vector SHAP & simulation charts, and filename `LoanWise-XAI_Report_[ReportID]_[Date].pdf`.
+
+---
+
+## Comprehensive Decision-Support Features
+
+- **5-Step Guided Application Wizard (`frontend/src/NewApplication.jsx`):** Personal & Employment → Income & Loan Requirements → Assets & Credit Info → Review & Predict → Results & Personalized Analysis, preserving values across steps with step-level & full-form validation.
+- **Prediction Reliability & Manual Review Tiers (`backend/ml/preprocessing.py`):** Distinguishes 3 assessment outcomes (`Predicted Approval`, `Manual Review Recommended`, `Predicted Rejection`) alongside an independent `reliability_indicator` (`High Data Support`, `Limited Data Support`, `Outside Validated Range`) computed from training percentiles (`p05`–`p95` vs `min`–`max`), ratio norms, and decision threshold distance.
+- **Enhanced Explainable AI (`backend/explanation_service.py`, `frontend/src/components/EnhancedXaiInsights.jsx`):** Provides cumulative TreeSHAP Waterfall steps from `shap_base_value`, SHAP vs. LIME directional agreement checks, and live single-feature sensitivity probes executed against the trained model.
+- **EMI & Affordability Calculator (`frontend/src/components/EmiAffordabilityCalculator.jsx`):** Standard reducing-balance formula (including exact `0%` zero-interest branch), annual/monthly repayment schedules, principal vs. interest split chart, DTI metrics, and tenure/rate scenario comparisons independent of ML predictions.
+- **Financial Stress Simulator (`frontend/src/components/FinancialStressSimulator.jsx`):** Interactive shock presets and sliders for income dips, expense rises, interest-rate hikes, added monthly debt, and disruption windows with cash-flow deficit alerts.
+- **Expanded Fairlearn Fairness Audit (`backend/ml/evaluate_xai_fairness.py`, `GET /fairness`, `frontend/src/FairnessAnalysis.jsx`):** Evaluates `education`, `self_employed`, `income_group`, and `asset_ownership_group` subgroups across Accuracy, Selection Rate, TPR, FPR, FNR, Demographic Parity Difference, Equal Opportunity Difference, Equalized Odds Difference, and subgroup sample-size warnings (`n < 30`).
+- **Administrator Model Performance Dashboard (`GET /admin/model-performance`, `frontend/src/pages/AdminDashboardPage.jsx`):** Role-gated observability view separating live database counts & observed prediction latencies from held-out test ROC curves, probability calibration curves, confusion matrix, global SHAP importance, and multi-model benchmark comparison.
+- **Isolated Guest Demo Mode (`GET /demo/profiles`, `POST /demo/explain`, `POST /demo/simulate`, `/demo` route):** Lets reviewers explore 5 synthetic applicant profiles with real ML/XAI inference and PDF export without database writes, saved history access, or admin access.
+- **Application History Comparison (`frontend/src/PredictionHistory.jsx`):** Date-range filtering, model version provenance, direct history PDF export, and side-by-side 2-record parameter comparison.
+
+---
+
+## Deployment Notes & Known Environment Scope
+
+- **Deployment Compatibility:** Frontend deploys from `frontend/` root on Vercel (`frontend/src/config/loanValidationConfig.json` bundled locally); backend deploys via Render using `backend.main:app` with PostgreSQL via `DATABASE_URL` or SQLite fallback (`loan_history.db`). Legacy `prediction_history` table columns remain unchanged (no schema migration required).
+- **Optional Training Libraries:** Active `models/v3_0_0/` was selected from XGBoost, Random Forest (Calibrated, selected), CatBoost, Decision Tree, and Logistic Regression. `lightgbm` and `optuna` are not installed in this environment (`lightgbm_available: false` in `reports/training_summary.json`).
 
 ---
 

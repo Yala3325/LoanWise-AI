@@ -1,0 +1,89 @@
+{
+  "browser": "Microsoft Edge (Headless via Playwright)",
+  "checks": {
+    "login_page_loaded": true,
+    "bug004_login_zero_401": true,
+    "guest_demo_profiles_loaded": true,
+    "bug004_demo_zero_401": true,
+    "bug001_enter_advances_step_not_submit": true,
+    "bug001_step4_paused_zero_requests": true,
+    "bug001_prev_next_preserved_zero_requests": true,
+    "bug001_single_submit_request": true,
+    "demo_prediction_rendered": true,
+    "shap_waterfall_rendered": true,
+    "shap_lime_comparison_rendered": true,
+    "bug005_lime_fidelity_badge_visible": true,
+    "personalized_suggestions_rendered": true,
+    "emi_calculator_rendered": true,
+    "stress_simulator_rendered": true,
+    "what_if_simulation_works": true,
+    "pdf_download_ok": true,
+    "pdf_downloaded_filename": "LoanWise-XAI_Report_LW-20261227-19350_2026-12-27.pdf",
+    "pdf_downloaded_bytes": 199358,
+    "bug007_pdf_optimized_under_1mb": true,
+    "registration_and_dashboard_ok": true,
+    "fairness_page_ok": true,
+    "history_page_ok": true,
+    "admin_model_performance_ok": true
+  },
+  "responsive_viewports": [
+    {
+      "viewport_px": 320,
+      "scroll_width": 320,
+      "inner_width": 320,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 375,
+      "scroll_width": 375,
+      "inner_width": 375,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 400,
+      "scroll_width": 400,
+      "inner_width": 400,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 768,
+      "scroll_width": 768,
+      "inner_width": 768,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 1024,
+      "scroll_width": 1024,
+      "inner_width": 1024,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 1366,
+      "scroll_width": 1366,
+      "inner_width": 1366,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    },
+    {
+      "viewport_px": 1920,
+      "scroll_width": 1920,
+      "inner_width": 1920,
+      "horizontal_overflow_px": 0,
+      "passed_no_overflow": true
+    }
+  ],
+  "http_401_urls_count": 0,
+  "http_401_urls": [],
+  "console_errors_count": 0,
+  "console_errors": [],
+  "page_errors_count": 0,
+  "page_errors": [],
+  "explain_requests_triggered": [
+    "http://127.0.0.1:8012/demo/explain"
+  ]
+}

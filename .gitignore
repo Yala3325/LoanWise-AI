@@ -30,3 +30,12 @@ frontend/dist/
 .DS_Store
 Thumbs.db
 frontend/api.js.txt
+
+# Evaluation & runtime caches
+.coverage
+catboost_info/
+evaluation/post_fix/lighthouse_login.json
+evaluation/post_fix/lighthouse_demo.json
+evaluation/results/*.pdf
+evaluation/FINAL_EVALUATION_REPORT.pdf
+evaluation/post_fix/sample_downloaded_report.pdf

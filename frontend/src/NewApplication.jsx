@@ -1,8 +1,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { explainLoan, getValidationConfig } from './api';
-import { useAuth } from './context/AuthContext';
+import {
+  demoExplainLoan,
+  demoSimulateLoanScenario,
+  explainLoan,
+  getValidationConfig,
+  simulateLoanScenario,
+} from './api';
+import { useAuth } from './context/useAuth';
 import DownloadReport from './components/DownloadReport';
+import EmiAffordabilityCalculator from './components/EmiAffordabilityCalculator';
+import EnhancedXaiInsights from './components/EnhancedXaiInsights';
+import FinancialStressSimulator from './components/FinancialStressSimulator';
 import PersonalizedSuggestionsSection from './components/PersonalizedSuggestionsSection';
 import {
   LOAN_VALIDATION_CONFIG,
@@ -41,9 +50,74 @@ import {
   AlertCircle,
   AlertTriangle,
   RotateCcw,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Gauge,
 } from 'lucide-react';
 
 import './ExplainableAI.css';
+
+const WIZARD_STEPS = [
+  {
+    id: 1,
+    shortTitle: 'Personal',
+    title: 'Personal and Employment Details',
+    subtitle: 'Education background, employment status, and household dependents',
+    fields: ['education', 'self_employed', 'no_of_dependents'],
+  },
+  {
+    id: 2,
+    shortTitle: 'Income & Loan',
+    title: 'Income and Loan Requirements',
+    subtitle: 'Annual gross income, requested loan principal, and repayment tenure',
+    fields: ['income_annum', 'loan_amount', 'loan_term'],
+  },
+  {
+    id: 3,
+    shortTitle: 'Assets & Credit',
+    title: 'Assets and Credit Information',
+    subtitle: 'CIBIL score and declared residential, commercial, and bank asset values',
+    fields: [
+      'cibil_score',
+      'residential_assets_value',
+      'commercial_assets_value',
+      'bank_asset_value',
+    ],
+  },
+  {
+    id: 4,
+    shortTitle: 'Review',
+    title: 'Review and Predict',
+    subtitle: 'Verify all applicant parameters and inspect non-blocking advisories before inference',
+    fields: [],
+  },
+  {
+    id: 5,
+    shortTitle: 'Results & XAI',
+    title: 'Results and Personalized Analysis',
+    subtitle: 'ML outcome, reliability tier, SHAP/LIME insights, recommendations, EMI & stress tools',
+    fields: [],
+  },
+];
+
+const FIELD_STEP_MAP = WIZARD_STEPS.reduce((acc, step) => {
+  step.fields.forEach((f) => {
+    acc[f] = step.id;
+  });
+  return acc;
+}, {});
+
+function formFromPayload(payload, config) {
+  const base = getInitialLoanForm(config);
+  if (!payload || typeof payload !== 'object') return base;
+  Object.keys(base).forEach((key) => {
+    if (payload[key] !== undefined && payload[key] !== null) {
+      base[key] = String(payload[key]);
+    }
+  });
+  return base;
+}
 
 // ==========================================
 // INITIAL FORM DATA
@@ -449,17 +523,22 @@ const generateRecommendations = (shapData = [], prediction) => {
 // MAIN COMPONENT
 // ==========================================
 
-function NewApplication() {
+function NewApplication({ demoMode = false, initialValues = null, demoProfileLabel = '' }) {
   const { user } = useAuth();
   const [activeConfig, setActiveConfig] = useState(LOAN_VALIDATION_CONFIG);
   const [trainingRanges, setTrainingRanges] = useState({});
-  const [formData, setFormData] = useState(initialForm);
+  const [formData, setFormData] = useState(() =>
+    initialValues ? formFromPayload(initialValues, LOAN_VALIDATION_CONFIG) : initialForm
+  );
+  const [currentStep, setCurrentStep] = useState(1);
   const [fieldErrors, setFieldErrors] = useState({});
   const [touchedFields, setTouchedFields] = useState({});
   const [focusedField, setFocusedField] = useState(null);
   const [result, setResult] = useState(null);
   const [submittedPayload, setSubmittedPayload] = useState(null);
   const [simulationResult, setSimulationResult] = useState(null);
+  const [emiSummary, setEmiSummary] = useState(null);
+  const [stressSummary, setStressSummary] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errorInfo, setErrorInfo] = useState(null);
 
@@ -584,6 +663,74 @@ function NewApplication() {
     setFocusedField(name);
   };
 
+  const validateStepFields = useCallback(
+    (stepId) => {
+      const step = WIZARD_STEPS.find((s) => s.id === stepId);
+      if (!step || !step.fields.length) return { isValid: true, firstInvalid: null };
+
+      const nextErrors = { ...fieldErrors };
+      const nextTouched = { ...touchedFields };
+      let firstInvalid = null;
+
+      step.fields.forEach((fieldName) => {
+        nextTouched[fieldName] = true;
+        const msg = validateField(fieldName, formData[fieldName], activeConfig);
+        if (msg) {
+          nextErrors[fieldName] = msg;
+          if (!firstInvalid) firstInvalid = fieldName;
+        } else {
+          delete nextErrors[fieldName];
+        }
+      });
+
+      setTouchedFields(nextTouched);
+      setFieldErrors(nextErrors);
+
+      if (firstInvalid) {
+        setErrorInfo({
+          bannerTitle: 'Complete Current Step Fields',
+          bannerMessage:
+            nextErrors[firstInvalid] || 'Please correct the highlighted field before continuing.',
+          retryable: false,
+        });
+        setTimeout(() => focusAndScrollToField(firstInvalid), 20);
+        return { isValid: false, firstInvalid };
+      }
+
+      setErrorInfo(null);
+      return { isValid: true, firstInvalid: null };
+    },
+    [activeConfig, fieldErrors, focusAndScrollToField, formData, touchedFields]
+  );
+
+  const handleNextStep = () => {
+    if (currentStep >= 4) return;
+    const { isValid } = validateStepFields(currentStep);
+    if (isValid) {
+      setCurrentStep((prev) => Math.min(4, prev + 1));
+    }
+  };
+
+  const handlePrevStep = () => {
+    setErrorInfo(null);
+    setCurrentStep((prev) => Math.max(1, prev - 1));
+  };
+
+  const handleJumpToStep = (targetStepId) => {
+    if (targetStepId === 5 && !result) return;
+    if (targetStepId > currentStep && currentStep <= 3) {
+      for (let s = currentStep; s < Math.min(targetStepId, 4); s += 1) {
+        const check = validateStepFields(s);
+        if (!check.isValid) {
+          setCurrentStep(s);
+          return;
+        }
+      }
+    }
+    setErrorInfo(null);
+    setCurrentStep(targetStepId);
+  };
+
   // ========================================
   // PREDICTION + SHAP + LIME
   // ========================================
@@ -601,6 +748,8 @@ function NewApplication() {
       });
       setTouchedFields(allTouched);
       setFieldErrors(validation.errors);
+      const invalidStep = FIELD_STEP_MAP[validation.firstInvalidField] || 1;
+      setCurrentStep(invalidStep);
       setErrorInfo({
         bannerTitle: 'Please Fix Highlighted Fields',
         bannerMessage:
@@ -608,7 +757,7 @@ function NewApplication() {
           'One or more required fields contain invalid values.',
         retryable: false,
       });
-      focusAndScrollToField(validation.firstInvalidField);
+      setTimeout(() => focusAndScrollToField(validation.firstInvalidField), 30);
       return;
     }
 
@@ -618,7 +767,9 @@ function NewApplication() {
 
     try {
       const loanData = buildLoanPayload(formData, activeConfig);
-      const response = await explainLoan(loanData);
+      const response = demoMode
+        ? await demoExplainLoan(loanData)
+        : await explainLoan(loanData);
 
       if (!isValidPredictionResponse(response)) {
         setErrorInfo({
@@ -632,7 +783,10 @@ function NewApplication() {
 
       setSubmittedPayload(loanData);
       setSimulationResult(null);
+      setEmiSummary(null);
+      setStressSummary(null);
       setResult(response);
+      setCurrentStep(5);
     } catch (err) {
       const parsed = parseApiError(err);
       if (Object.keys(parsed.fieldErrors).length > 0) {
@@ -645,7 +799,9 @@ function NewApplication() {
           return updated;
         });
         const firstBackendField = Object.keys(parsed.fieldErrors)[0];
-        focusAndScrollToField(firstBackendField);
+        const targetStep = FIELD_STEP_MAP[firstBackendField] || 1;
+        setCurrentStep(targetStep);
+        setTimeout(() => focusAndScrollToField(firstBackendField), 30);
       }
       setErrorInfo({
         bannerTitle: parsed.bannerTitle,
@@ -660,18 +816,26 @@ function NewApplication() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (currentStep !== 4) {
+      return;
+    }
     await submitApplication();
   };
 
   const handleReset = () => {
-    setFormData(getInitialLoanForm(activeConfig));
+    setFormData(
+      initialValues ? formFromPayload(initialValues, activeConfig) : getInitialLoanForm(activeConfig)
+    );
     setFieldErrors({});
     setTouchedFields({});
     setFocusedField(null);
     setResult(null);
     setSubmittedPayload(null);
     setSimulationResult(null);
+    setEmiSummary(null);
+    setStressSummary(null);
     setErrorInfo(null);
+    setCurrentStep(1);
   };
 
   // ========================================
@@ -760,6 +924,124 @@ function NewApplication() {
   );
 
   // ========================================
+  // RENDER HELPERS
+  // ========================================
+
+  const renderNumericField = (fieldName) => {
+    const rule = activeConfig.fields[fieldName];
+    if (!rule) return null;
+    const rawVal = formData[fieldName] ?? '';
+    const fieldError = touchedFields[fieldName] ? fieldErrors[fieldName] : '';
+    const fieldWarning = !fieldError ? liveWarnings.fieldWarnings[fieldName] : '';
+    const isFocused = focusedField === fieldName;
+    const isCurrency = Boolean(rule.is_currency);
+    const hasValidInteger =
+      !validateField(fieldName, rawVal, activeConfig) && /^-?\d+$/.test(rawVal.trim());
+
+    const displayValue =
+      isCurrency && !isFocused && hasValidInteger
+        ? formatIndianCurrency(rawVal)
+        : rawVal;
+
+    const hintText = getFieldHint(fieldName, activeConfig);
+    const describedBy = [
+      `hint-${fieldName}`,
+      fieldError ? `error-${fieldName}` : null,
+      fieldWarning ? `warning-${fieldName}` : null,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    return (
+      <div key={fieldName}>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <label
+            htmlFor={`field-${fieldName}`}
+            className="block text-xs font-semibold text-[#333333]"
+          >
+            {rule.label}{' '}
+            <span className="text-red-600" aria-hidden="true">*</span>
+          </label>
+
+          {isCurrency && isFocused && hasValidInteger && (
+            <span className="text-[11px] font-semibold text-[#C85A17]">
+              {formatIndianCurrency(rawVal)}
+            </span>
+          )}
+        </div>
+
+        <input
+          id={`field-${fieldName}`}
+          ref={(el) => {
+            fieldRefs.current[fieldName] = el;
+          }}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          name={fieldName}
+          value={displayValue}
+          onFocus={() => handleFocus(fieldName)}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          aria-required="true"
+          aria-invalid={Boolean(fieldError)}
+          aria-describedby={describedBy}
+          className={`w-full rounded-xl border bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition ${
+            fieldError
+              ? 'border-red-500 ring-3 ring-red-100 focus:border-red-500 focus:ring-red-100'
+              : fieldWarning
+                ? 'border-amber-500 focus:border-amber-500 focus:ring-3 focus:ring-amber-100'
+                : 'border-[#F3E4D5] focus:border-[#D96B27] focus:ring-3 focus:ring-[#FCE8D5]'
+          }`}
+        />
+
+        {hintText && (
+          <p id={`hint-${fieldName}`} className="mt-1.5 text-[11px] text-[#777777]">
+            {hintText}
+          </p>
+        )}
+
+        {fieldError && (
+          <p
+            id={`error-${fieldName}`}
+            role="alert"
+            className="mt-1 text-xs font-medium text-red-600"
+          >
+            {fieldError}
+          </p>
+        )}
+
+        {!fieldError && fieldWarning && (
+          <p
+            id={`warning-${fieldName}`}
+            role="status"
+            className="mt-1 flex items-start gap-1 text-xs font-medium text-amber-700"
+          >
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{fieldWarning}</span>
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  const activeStepMeta = WIZARD_STEPS.find((s) => s.id === currentStep) || WIZARD_STEPS[0];
+
+  const reliabilityBadgeClass =
+    result?.reliability_indicator === 'High Data Support'
+      ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+      : result?.reliability_indicator === 'Limited Data Support'
+      ? 'border-amber-300 bg-amber-50 text-amber-900'
+      : 'border-red-300 bg-red-50 text-red-800';
+
+  const assessmentBadgeClass =
+    result?.assessment_outcome === 'Manual Review Recommended'
+      ? 'border-amber-300 bg-amber-50 text-amber-900'
+      : result?.prediction === 'Approved'
+      ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+      : 'border-red-300 bg-red-50 text-red-800';
+
+  // ========================================
   // RENDER
   // ========================================
 
@@ -768,323 +1050,423 @@ function NewApplication() {
 
       {/* PAGE HEADER */}
 
-      <div className="flex items-center gap-3.5">
-        <div className="rounded-xl bg-[#FCE8D5] border border-[#F3E4D5] p-3">
-          <FileText className="h-6 w-6 text-[#F4A261]" />
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5">
+          <div className="rounded-xl bg-[#FCE8D5] border border-[#F3E4D5] p-3">
+            <FileText className="h-6 w-6 text-[#C85A17]" />
+          </div>
 
-        <div>
-          <h1 className="text-2xl font-bold text-[#333333]">
-            New Loan Application
-          </h1>
-          <p className="text-sm text-[#777777]">
-            Enter applicant details to predict loan approval and inspect SHAP &amp; LIME explanations.
-          </p>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold text-[#333333]">
+                {demoMode ? 'Interactive Demo Assessment' : 'New Loan Application'}
+              </h1>
+              {demoMode && (
+                <span className="rounded-full border border-[#D96B27]/40 bg-[#FCE8D5] px-2.5 py-0.5 text-[11px] font-bold text-[#9A430D]">
+                  Synthetic Guest Demo {demoProfileLabel ? `• ${demoProfileLabel}` : ''}
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-[#777777]">
+              Complete the guided 5-step loan workflow for real ML evaluation, SHAP &amp; LIME explanations, and affordability tools.
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* APPLICATION FORM */}
+      {/* 5-STEP WIZARD STEPPER */}
 
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className="rounded-2xl border border-[#F3E4D5] bg-[#FFFCF8] p-6 shadow-sm"
-      >
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-[#333333]">
-              Applicant Information
-            </h2>
-            <p className="mt-1 text-sm text-[#777777]">
-              Provide the applicant's financial and personal details. Fields marked with{' '}
-              <span className="font-semibold text-red-600">*</span> are required.
-            </p>
-          </div>
-          <span className="rounded-full border border-[#F3E4D5] bg-[#FFF5EB] px-3 py-1 text-xs font-medium text-[#777777]">
-            Indian Rupee Formatting (₹)
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-
-          {/* EDUCATION */}
-          <div>
-            <label
-              htmlFor="field-education"
-              className="mb-2 block text-xs font-semibold text-[#333333]"
-            >
-              {activeConfig.fields.education.label}{' '}
-              <span className="text-red-600" aria-hidden="true">*</span>
-            </label>
-
-            <select
-              id="field-education"
-              ref={(el) => {
-                fieldRefs.current.education = el;
-              }}
-              name="education"
-              value={formData.education}
-              onChange={handleChange}
-              onBlur={handleBlur}
-              aria-required="true"
-              aria-invalid={Boolean(touchedFields.education && fieldErrors.education)}
-              aria-describedby={
-                touchedFields.education && fieldErrors.education
-                  ? 'error-education'
-                  : 'hint-education'
-              }
-              className={`w-full rounded-xl border bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition ${
-                touchedFields.education && fieldErrors.education
-                  ? 'border-red-500 ring-3 ring-red-100 focus:border-red-500 focus:ring-red-100'
-                  : 'border-[#F3E4D5] focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]'
-              }`}
-            >
-              <option value="">Select education status</option>
-              {activeConfig.fields.education.accepted_values.map((optionValue) => (
-                <option key={optionValue} value={optionValue}>
-                  {optionValue}
-                </option>
-              ))}
-            </select>
-
-            <p id="hint-education" className="mt-1.5 text-[11px] text-[#777777]">
-              Accepted: Graduate or Not Graduate
-            </p>
-
-            {touchedFields.education && fieldErrors.education && (
-              <p
-                id="error-education"
-                role="alert"
-                className="mt-1 text-xs font-medium text-red-600"
-              >
-                {fieldErrors.education}
-              </p>
-            )}
-          </div>
-
-          {/* SELF EMPLOYED */}
-          <div>
-            <label
-              htmlFor="field-self_employed"
-              className="mb-2 block text-xs font-semibold text-[#333333]"
-            >
-              {activeConfig.fields.self_employed.label}{' '}
-              <span className="text-red-600" aria-hidden="true">*</span>
-            </label>
-
-            <select
-              id="field-self_employed"
-              ref={(el) => {
-                fieldRefs.current.self_employed = el;
-              }}
-              name="self_employed"
-              value={formData.self_employed}
-              onChange={handleChange}
-              onBlur={handleBlur}
-              aria-required="true"
-              aria-invalid={Boolean(touchedFields.self_employed && fieldErrors.self_employed)}
-              aria-describedby={
-                touchedFields.self_employed && fieldErrors.self_employed
-                  ? 'error-self_employed'
-                  : 'hint-self_employed'
-              }
-              className={`w-full rounded-xl border bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition ${
-                touchedFields.self_employed && fieldErrors.self_employed
-                  ? 'border-red-500 ring-3 ring-red-100 focus:border-red-500 focus:ring-red-100'
-                  : 'border-[#F3E4D5] focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]'
-              }`}
-            >
-              <option value="">Select employment status</option>
-              {activeConfig.fields.self_employed.accepted_values.map((optionValue) => (
-                <option key={optionValue} value={optionValue}>
-                  {optionValue}
-                </option>
-              ))}
-            </select>
-
-            <p id="hint-self_employed" className="mt-1.5 text-[11px] text-[#777777]">
-              Accepted: Yes or No
-            </p>
-
-            {touchedFields.self_employed && fieldErrors.self_employed && (
-              <p
-                id="error-self_employed"
-                role="alert"
-                className="mt-1 text-xs font-medium text-red-600"
-              >
-                {fieldErrors.self_employed}
-              </p>
-            )}
-          </div>
-
-          {/* NUMERICAL & CURRENCY FIELDS */}
-          {NUMERIC_FIELD_ORDER.map((fieldName) => {
-            const rule = activeConfig.fields[fieldName];
-            const rawVal = formData[fieldName] ?? '';
-            const fieldError = touchedFields[fieldName] ? fieldErrors[fieldName] : '';
-            const fieldWarning = !fieldError ? liveWarnings.fieldWarnings[fieldName] : '';
-            const isFocused = focusedField === fieldName;
-            const isCurrency = Boolean(rule.is_currency);
-            const hasValidInteger =
-              !validateField(fieldName, rawVal, activeConfig) && /^-?\d+$/.test(rawVal.trim());
-
-            const displayValue =
-              isCurrency && !isFocused && hasValidInteger
-                ? formatIndianCurrency(rawVal)
-                : rawVal;
-
-            const hintText = getFieldHint(fieldName, activeConfig);
-            const describedBy = [
-              `hint-${fieldName}`,
-              fieldError ? `error-${fieldName}` : null,
-              fieldWarning ? `warning-${fieldName}` : null,
-            ]
-              .filter(Boolean)
-              .join(' ');
+      <nav aria-label="Application progress" className="rounded-2xl border border-[#F3E4D5] bg-[#FFFCF8] p-4 shadow-sm">
+        <ol className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          {WIZARD_STEPS.map((step) => {
+            const isCurrent = currentStep === step.id;
+            const isCompleted = currentStep > step.id || (step.id < 5 && Boolean(result));
+            const isDisabled = step.id === 5 && !result;
 
             return (
-              <div key={fieldName}>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <label
-                    htmlFor={`field-${fieldName}`}
-                    className="block text-xs font-semibold text-[#333333]"
+              <li key={step.id}>
+                <button
+                  type="button"
+                  disabled={isDisabled}
+                  onClick={() => handleJumpToStep(step.id)}
+                  className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                    isCurrent
+                      ? 'border-[#D96B27] bg-[#FCE8D5] text-[#333333] shadow-xs'
+                      : isCompleted
+                      ? 'border-emerald-200 bg-emerald-50/70 text-[#333333] hover:border-[#D96B27]'
+                      : isDisabled
+                      ? 'cursor-not-allowed border-[#F3E4D5] bg-white/60 text-[#999999] opacity-70'
+                      : 'border-[#F3E4D5] bg-white text-[#555555] hover:border-[#D96B27]'
+                  }`}
+                >
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                      isCurrent
+                        ? 'bg-[#D96B27] text-white'
+                        : isCompleted
+                        ? 'bg-emerald-700 text-white'
+                        : 'bg-[#FFF5EB] text-[#777777] border border-[#F3E4D5]'
+                    }`}
                   >
-                    {rule.label}{' '}
-                    <span className="text-red-600" aria-hidden="true">*</span>
-                  </label>
+                    {isCompleted && !isCurrent ? <Check className="h-3.5 w-3.5" /> : step.id}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#777777]">
+                      Step {step.id}
+                    </p>
+                    <p className="truncate text-xs font-bold text-[#333333]">
+                      {step.shortTitle}
+                    </p>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
 
-                  {isCurrency && isFocused && hasValidInteger && (
-                    <span className="text-[11px] font-semibold text-[#F4A261]">
-                      {formatIndianCurrency(rawVal)}
-                    </span>
-                  )}
-                </div>
+      {/* APPLICATION FORM (STEPS 1-4) */}
 
-                <input
-                  id={`field-${fieldName}`}
+      {currentStep <= 4 && (
+        <form
+          onSubmit={handleSubmit}
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Enter' &&
+              currentStep < 4 &&
+              event.target &&
+              ['INPUT', 'SELECT'].includes(event.target.tagName)
+            ) {
+              event.preventDefault();
+              handleNextStep();
+            }
+          }}
+          noValidate
+          className="rounded-2xl border border-[#F3E4D5] bg-[#FFFCF8] p-6 shadow-sm"
+        >
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#C85A17]">
+                Step {activeStepMeta.id} of 5
+              </p>
+              <h2 className="text-lg font-bold text-[#333333]">
+                {activeStepMeta.title}
+              </h2>
+              <p className="mt-1 text-sm text-[#777777]">
+                {activeStepMeta.subtitle}. Fields marked with{' '}
+                <span className="font-semibold text-red-600">*</span> are required.
+              </p>
+            </div>
+            <span className="rounded-full border border-[#F3E4D5] bg-[#FFF5EB] px-3 py-1 text-xs font-medium text-[#777777]">
+              Indian Rupee Formatting (₹)
+            </span>
+          </div>
+
+          {currentStep === 1 && (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+              {/* EDUCATION */}
+              <div>
+                <label
+                  htmlFor="field-education"
+                  className="mb-2 block text-xs font-semibold text-[#333333]"
+                >
+                  {activeConfig.fields.education.label}{' '}
+                  <span className="text-red-600" aria-hidden="true">*</span>
+                </label>
+
+                <select
+                  id="field-education"
                   ref={(el) => {
-                    fieldRefs.current[fieldName] = el;
+                    fieldRefs.current.education = el;
                   }}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  name={fieldName}
-                  value={displayValue}
-                  onFocus={() => handleFocus(fieldName)}
+                  name="education"
+                  value={formData.education}
                   onChange={handleChange}
                   onBlur={handleBlur}
                   aria-required="true"
-                  aria-invalid={Boolean(fieldError)}
-                  aria-describedby={describedBy}
+                  aria-invalid={Boolean(touchedFields.education && fieldErrors.education)}
+                  aria-describedby={
+                    touchedFields.education && fieldErrors.education
+                      ? 'error-education'
+                      : 'hint-education'
+                  }
                   className={`w-full rounded-xl border bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition ${
-                    fieldError
+                    touchedFields.education && fieldErrors.education
                       ? 'border-red-500 ring-3 ring-red-100 focus:border-red-500 focus:ring-red-100'
-                      : fieldWarning
-                        ? 'border-amber-500 focus:border-amber-500 focus:ring-3 focus:ring-amber-100'
-                        : 'border-[#F3E4D5] focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]'
+                      : 'border-[#F3E4D5] focus:border-[#D96B27] focus:ring-3 focus:ring-[#FCE8D5]'
                   }`}
-                />
+                >
+                  <option value="">Select education status</option>
+                  {activeConfig.fields.education.accepted_values.map((optionValue) => (
+                    <option key={optionValue} value={optionValue}>
+                      {optionValue}
+                    </option>
+                  ))}
+                </select>
 
-                {hintText && (
-                  <p id={`hint-${fieldName}`} className="mt-1.5 text-[11px] text-[#777777]">
-                    {hintText}
-                  </p>
-                )}
+                <p id="hint-education" className="mt-1.5 text-[11px] text-[#777777]">
+                  Accepted: Graduate or Not Graduate
+                </p>
 
-                {fieldError && (
+                {touchedFields.education && fieldErrors.education && (
                   <p
-                    id={`error-${fieldName}`}
+                    id="error-education"
                     role="alert"
                     className="mt-1 text-xs font-medium text-red-600"
                   >
-                    {fieldError}
-                  </p>
-                )}
-
-                {!fieldError && fieldWarning && (
-                  <p
-                    id={`warning-${fieldName}`}
-                    role="status"
-                    className="mt-1 flex items-start gap-1 text-xs font-medium text-amber-700"
-                  >
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>{fieldWarning}</span>
+                    {fieldErrors.education}
                   </p>
                 )}
               </div>
-            );
-          })}
 
-        </div>
+              {/* SELF EMPLOYED */}
+              <div>
+                <label
+                  htmlFor="field-self_employed"
+                  className="mb-2 block text-xs font-semibold text-[#333333]"
+                >
+                  {activeConfig.fields.self_employed.label}{' '}
+                  <span className="text-red-600" aria-hidden="true">*</span>
+                </label>
 
-        {/* LIVE NON-BLOCKING CONSISTENCY & OOD ADVISORIES */}
-        {(liveWarnings.financialWarnings.length > 0 ||
-          liveWarnings.modelReliabilityWarnings.length > 0) && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mt-6 rounded-xl border border-amber-300 bg-amber-50/80 p-4 text-xs text-[#333333]"
-          >
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <div className="space-y-2">
-                <p className="font-semibold text-amber-900">
-                  Pre-Submission Financial &amp; Model Range Advisories (Non-Blocking)
+                <select
+                  id="field-self_employed"
+                  ref={(el) => {
+                    fieldRefs.current.self_employed = el;
+                  }}
+                  name="self_employed"
+                  value={formData.self_employed}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  aria-required="true"
+                  aria-invalid={Boolean(touchedFields.self_employed && fieldErrors.self_employed)}
+                  aria-describedby={
+                    touchedFields.self_employed && fieldErrors.self_employed
+                      ? 'error-self_employed'
+                      : 'hint-self_employed'
+                  }
+                  className={`w-full rounded-xl border bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition ${
+                    touchedFields.self_employed && fieldErrors.self_employed
+                      ? 'border-red-500 ring-3 ring-red-100 focus:border-red-500 focus:ring-red-100'
+                      : 'border-[#F3E4D5] focus:border-[#D96B27] focus:ring-3 focus:ring-[#FCE8D5]'
+                  }`}
+                >
+                  <option value="">Select employment status</option>
+                  {activeConfig.fields.self_employed.accepted_values.map((optionValue) => (
+                    <option key={optionValue} value={optionValue}>
+                      {optionValue}
+                    </option>
+                  ))}
+                </select>
+
+                <p id="hint-self_employed" className="mt-1.5 text-[11px] text-[#777777]">
+                  Accepted: Yes or No
                 </p>
-                {liveWarnings.financialWarnings.length > 0 && (
-                  <ul className="list-disc space-y-1 pl-4 text-amber-900/90">
-                    {liveWarnings.financialWarnings.map((msg, idx) => (
-                      <li key={`fin-warn-${idx}`}>{msg}</li>
-                    ))}
-                  </ul>
+
+                {touchedFields.self_employed && fieldErrors.self_employed && (
+                  <p
+                    id="error-self_employed"
+                    role="alert"
+                    className="mt-1 text-xs font-medium text-red-600"
+                  >
+                    {fieldErrors.self_employed}
+                  </p>
                 )}
-                {liveWarnings.modelReliabilityWarnings.length > 0 && (
-                  <ul className="list-disc space-y-1 pl-4 text-amber-900/90">
-                    {liveWarnings.modelReliabilityWarnings.map((msg, idx) => (
-                      <li key={`ood-warn-${idx}`}>{msg}</li>
-                    ))}
-                  </ul>
-                )}
-                <p className="text-[11px] text-amber-800">
-                  These notices do not block submission or override the ML prediction.
-                </p>
+              </div>
+
+              {renderNumericField('no_of_dependents')}
+            </div>
+          )}
+
+          {currentStep === 2 && (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+              {['income_annum', 'loan_amount', 'loan_term'].map((fieldName) =>
+                renderNumericField(fieldName)
+              )}
+            </div>
+          )}
+
+          {currentStep === 3 && (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+              {NUMERIC_FIELD_ORDER.filter((f) =>
+                [
+                  'cibil_score',
+                  'residential_assets_value',
+                  'commercial_assets_value',
+                  'bank_asset_value',
+                ].includes(f)
+              ).map((fieldName) => renderNumericField(fieldName))}
+            </div>
+          )}
+
+          {currentStep === 4 && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  ['Education', formData.education || '—', 1],
+                  ['Self Employed', formData.self_employed || '—', 1],
+                  ['Dependents', formData.no_of_dependents || '0', 1],
+                  [
+                    'Annual Income',
+                    formData.income_annum ? formatIndianCurrency(formData.income_annum) : '—',
+                    2,
+                  ],
+                  [
+                    'Loan Amount',
+                    formData.loan_amount ? formatIndianCurrency(formData.loan_amount) : '—',
+                    2,
+                  ],
+                  ['Loan Term', formData.loan_term ? `${formData.loan_term} years` : '—', 2],
+                  ['CIBIL Score', formData.cibil_score || '—', 3],
+                  [
+                    'Residential Assets',
+                    formatIndianCurrency(formData.residential_assets_value || 0),
+                    3,
+                  ],
+                  [
+                    'Commercial Assets',
+                    formatIndianCurrency(formData.commercial_assets_value || 0),
+                    3,
+                  ],
+                  [
+                    'Bank Assets',
+                    formatIndianCurrency(formData.bank_asset_value || 0),
+                    3,
+                  ],
+                ].map(([label, val, editStep]) => (
+                  <div
+                    key={label}
+                    className="flex items-center justify-between rounded-xl border border-[#F3E4D5] bg-white p-3.5"
+                  >
+                    <div>
+                      <p className="text-[11px] font-medium text-[#777777]">{label}</p>
+                      <p className="mt-0.5 text-sm font-bold text-[#333333]">{val}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentStep(editStep)}
+                      className="text-xs font-semibold text-[#C85A17] hover:underline"
+                    >
+                      Edit
+                    </button>
+                  </div>
+                ))}
               </div>
             </div>
+          )}
+
+          {/* LIVE NON-BLOCKING CONSISTENCY & OOD ADVISORIES */}
+          {(liveWarnings.financialWarnings.length > 0 ||
+            liveWarnings.modelReliabilityWarnings.length > 0) && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mt-6 rounded-xl border border-amber-300 bg-amber-50/80 p-4 text-xs text-[#333333]"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <div className="space-y-2">
+                  <p className="font-semibold text-amber-900">
+                    Pre-Submission Financial &amp; Model Range Advisories (Non-Blocking)
+                  </p>
+                  {liveWarnings.financialWarnings.length > 0 && (
+                    <ul className="list-disc space-y-1 pl-4 text-amber-900/90">
+                      {liveWarnings.financialWarnings.map((msg, idx) => (
+                        <li key={`fin-warn-${idx}`}>{msg}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {liveWarnings.modelReliabilityWarnings.length > 0 && (
+                    <ul className="list-disc space-y-1 pl-4 text-amber-900/90">
+                      {liveWarnings.modelReliabilityWarnings.map((msg, idx) => (
+                        <li key={`ood-warn-${idx}`}>{msg}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="text-[11px] text-amber-800">
+                    These notices do not block submission or override the ML prediction.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {currentStep > 1 && (
+                <button
+                  type="button"
+                  onClick={handlePrevStep}
+                  disabled={loading}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#F3E4D5] bg-white px-5 py-3 text-sm font-semibold text-[#333333] transition hover:border-[#D96B27] hover:bg-[#FFF5EB]"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  Previous Step
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleReset}
+                disabled={loading}
+                className="rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] px-5 py-3 text-sm font-medium text-[#333333] transition hover:bg-[#FFF5EB] hover:border-[#D96B27]"
+              >
+                Reset Form
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {currentStep < 4 ? (
+                <button
+                  key="wizard-next-step"
+                  type="button"
+                  onClick={handleNextStep}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#D96B27] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#C0581A]"
+                >
+                  Next Step
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              ) : (
+                <button
+                  key="wizard-predict-submit"
+                  type="submit"
+                  disabled={loading}
+                  aria-busy={loading}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#D96B27] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#C0581A] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Analyzing Application...
+                    </>
+                  ) : (
+                    <>
+                      <BrainCircuit className="h-4 w-4" />
+                      Predict Loan Approval
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
-        )}
+        </form>
+      )}
 
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-
-          <button
-            type="submit"
-            disabled={loading}
-            aria-busy={loading}
-            className="flex items-center justify-center gap-2 rounded-xl bg-[#F4A261] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#EE944D] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Analyzing Application...
-              </>
-            ) : (
-              <>
-                <BrainCircuit className="h-4 w-4" />
-                Predict Loan Approval
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleReset}
-            disabled={loading}
-            className="rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] px-6 py-3 text-sm font-medium text-[#333333] transition hover:bg-[#FFF5EB] hover:border-[#F4A261]"
-          >
-            Reset Form
-          </button>
-
+      {/* SKELETON LOADER DURING INFERENCE */}
+      {loading && (
+        <div
+          aria-busy="true"
+          className="animate-pulse space-y-4 rounded-2xl border border-[#F3E4D5] bg-[#FFFCF8] p-6 shadow-sm"
+        >
+          <div className="h-5 w-48 rounded bg-[#FCE8D5]" />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="h-24 rounded-xl bg-[#FFF5EB]" />
+            <div className="h-24 rounded-xl bg-[#FCE8D5]/60" />
+            <div className="h-24 rounded-xl bg-[#FFF5EB]" />
+          </div>
+          <div className="h-40 rounded-xl bg-[#FFF5EB]/80" />
         </div>
-      </form>
+      )}
 
       {/* ERROR MESSAGE */}
 
@@ -1116,24 +1498,46 @@ function NewApplication() {
         </div>
       )}
 
-      {/* PREDICTION RESULT */}
+      {/* PREDICTION RESULT (STEP 5) */}
 
-      {result && (
+      {currentStep === 5 && result && (
         <div className="space-y-6">
 
           <div className="rounded-2xl border border-[#F3E4D5] bg-[#FFFCF8] p-6 shadow-sm">
 
-            <div className="mb-5 flex items-center gap-3">
-              <div className="rounded-xl bg-[#FCE8D5] p-2.5">
-                <ShieldCheck className="h-6 w-6 text-[#F4A261]" />
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="rounded-xl bg-[#FCE8D5] p-2.5">
+                  <ShieldCheck className="h-6 w-6 text-[#C85A17]" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold text-[#333333]">
+                    Loan Prediction Result
+                  </h2>
+                  <p className="text-sm text-[#777777]">
+                    Decision-support assessment completed using actual ML model inference.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-xl font-bold text-[#333333]">
-                  Loan Prediction Result
-                </h2>
-                <p className="text-sm text-[#777777]">
-                  AI model evaluation completed successfully.
-                </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`rounded-full border px-3 py-1 text-xs font-bold ${assessmentBadgeClass}`}>
+                  {result.assessment_outcome || `Predicted ${result.prediction}`}
+                </span>
+                {result.reliability_indicator && (
+                  <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-bold ${reliabilityBadgeClass}`}>
+                    <Gauge className="h-3.5 w-3.5" />
+                    {result.reliability_indicator}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep(4)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#F3E4D5] bg-white px-3 py-1.5 text-xs font-semibold text-[#333333] hover:border-[#D96B27] hover:bg-[#FFF5EB]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Edit Inputs
+                </button>
               </div>
             </div>
 
@@ -1141,26 +1545,31 @@ function NewApplication() {
 
               <div className="rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] p-5">
                 <p className="text-sm font-medium text-[#777777]">
-                  Prediction
+                  Model Outcome
                 </p>
 
                 <div className="mt-3 flex items-center gap-2">
                   {result.prediction === 'Approved' ? (
-                    <CheckCircle2 className="h-6 w-6 text-[#F4A261]" />
+                    <CheckCircle2 className="h-6 w-6 text-emerald-700" />
                   ) : (
-                    <XCircle className="h-6 w-6 text-[#777777]" />
+                    <XCircle className="h-6 w-6 text-red-700" />
                   )}
 
                   <span
                     className={`text-2xl font-bold ${
                       result.prediction === 'Approved'
-                        ? 'text-[#333333]'
-                        : 'text-[#777777]'
+                        ? 'text-emerald-800'
+                        : 'text-red-800'
                     }`}
                   >
                     {result.prediction}
                   </span>
                 </div>
+                {result.requires_manual_review && (
+                  <p className="mt-2 text-xs font-semibold text-amber-800">
+                    System Advisory: Manual Review Recommended
+                  </p>
+                )}
               </div>
 
               <div className="rounded-xl border border-[#F4A261]/50 bg-[#FCE8D5] p-5">
@@ -1183,6 +1592,20 @@ function NewApplication() {
 
             </div>
 
+            {result.reliability_summary && (
+              <div className="mt-4 rounded-xl border border-[#F3E4D5] bg-white p-3.5 text-xs text-[#555555]">
+                <strong className="text-[#333333]">
+                  Data Support Reliability ({result.reliability_indicator}):
+                </strong>{' '}
+                {result.reliability_summary}
+                {result.threshold_distance !== undefined && (
+                  <span className="ml-2 text-[#777777]">
+                    (Threshold distance: {(Number(result.threshold_distance) * 100).toFixed(1)} pp)
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="mt-5 flex flex-wrap gap-4 border-t border-[#F3E4D5] pt-4 text-sm text-[#777777]">
               <span>
                 Model: <strong className="text-[#333333]">{result.model}</strong>
@@ -1193,8 +1616,16 @@ function NewApplication() {
                   Confidence: <strong className="text-[#333333]">{result.confidence_level}</strong>
                 </span>
               )}
+              {result.prediction_latency_ms !== undefined && (
+                <span>
+                  Latency: <strong className="text-[#333333]">{result.prediction_latency_ms} ms</strong>
+                </span>
+              )}
               <span>
-                History ID: <strong className="text-[#333333]">#{result.history_id}</strong>
+                Record:{' '}
+                <strong className="text-[#333333]">
+                  {demoMode ? 'Synthetic Demo (Not Saved)' : `#${result.history_id}`}
+                </strong>
               </span>
             </div>
 
@@ -1304,13 +1735,32 @@ function NewApplication() {
                 activeConfig={activeConfig}
                 simChartRef={simChartRef}
                 onSimulationChange={setSimulationResult}
+                simulateFn={demoMode ? demoSimulateLoanScenario : simulateLoanScenario}
+              />
+
+              <EmiAffordabilityCalculator
+                key={`emi-${submittedPayload.loan_amount}-${submittedPayload.loan_term}-${submittedPayload.income_annum}`}
+                initialLoanAmount={submittedPayload.loan_amount}
+                initialTenureYears={submittedPayload.loan_term}
+                initialMonthlyIncome={Math.round(submittedPayload.income_annum / 12)}
+                onSummaryChange={setEmiSummary}
+              />
+
+              <FinancialStressSimulator
+                emiSummary={emiSummary}
+                principal={submittedPayload.loan_amount}
+                tenureYears={submittedPayload.loan_term}
+                monthlyIncome={Math.round(submittedPayload.income_annum / 12)}
+                onStressChange={setStressSummary}
               />
 
               <DownloadReport
                 result={result}
                 applicationData={submittedPayload}
-                user={user}
+                user={demoMode ? { full_name: 'Guest Demo Evaluator', role: 'guest' } : user}
                 simulationResult={simulationResult}
+                emiSummary={emiSummary}
+                stressSummary={stressSummary}
                 shapChartRef={shapChartRef}
                 simChartRef={simChartRef}
               />
@@ -1544,12 +1994,36 @@ function NewApplication() {
             <div className="xai-chart-card">
 
               <div className="mb-5">
-                <h3 className="text-lg font-bold text-slate-800">
-                  LIME Local Explanation Analysis
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-lg font-bold text-slate-800">
+                    LIME Local Explanation Analysis
+                  </h3>
+                  {result?.explanation?.lime_r2 !== null &&
+                    result?.explanation?.lime_r2 !== undefined && (
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                          result.explanation.lime_fidelity_warning
+                            ? 'border-amber-200 bg-amber-50 text-amber-800'
+                            : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        Local Fidelity R²: {Number(result.explanation.lime_r2).toFixed(2)}
+                      </span>
+                    )}
+                </div>
                 <p className="mt-1 text-sm text-slate-500">
                   Explains which feature conditions influenced this individual prediction.
                 </p>
+                {result?.explanation?.lime_fidelity_warning && (
+                  <p
+                    role="note"
+                    className="mt-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900"
+                  >
+                    Local linear surrogate fidelity is low around sharp tree splits (R² ={' '}
+                    {Number(result.explanation.lime_r2 ?? 0).toFixed(2)} &lt; 0.50). Prefer SHAP
+                    values and exact model probabilities when evaluating marginal trade-offs.
+                  </p>
+                )}
               </div>
 
               {limeChartData.length > 0 ? (
@@ -1758,6 +2232,9 @@ function NewApplication() {
                 </p>
               )}
             </div>
+
+            {/* ENHANCED XAI: WATERFALL, SHAP-LIME COMPARISON, SENSITIVITY */}
+            <EnhancedXaiInsights explanation={result?.explanation} />
 
             {/* DISCLAIMER */}
 

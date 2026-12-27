@@ -1,0 +1,20 @@
+feature,mean_abs_shap,permutation_importance_mean,permutation_importance_std,rf_gini_importance
+numeric__cibil_score,0.404882,0.428689,0.010079,0.818583
+numeric__emi_to_income,0.037503,0.033138,0.003476,0.042268
+numeric__loan_term,0.027711,0.001756,0.00108,0.024527
+numeric__loan_to_income,0.020115,0.022131,0.002983,0.028724
+numeric__estimated_annual_emi,0.006533,-0.000351,0.000537,0.01296
+numeric__loan_to_asset_ratio,0.004126,0.0,0.0,0.012312
+numeric__income_annum,0.003315,-0.000351,0.000537,0.006554
+numeric__liquid_assets_to_loan,0.003302,0.000351,0.000915,0.009178
+numeric__loan_amount,0.002889,-0.000234,0.000468,0.0077
+numeric__commercial_assets_value,0.002829,-0.00082,0.000537,0.007247
+numeric__total_assets,0.002691,-0.001054,0.000351,0.006585
+numeric__income_per_person,0.002455,-0.00082,0.000537,0.006534
+numeric__residential_assets_value,0.002452,0.000234,0.000703,0.006656
+numeric__bank_asset_value,0.002032,-0.001054,0.000351,0.005367
+numeric__no_of_dependents,0.001031,-0.000585,0.000585,0.002443
+categorical__self_employed_No,0.00046,-0.000703,0.000574,0.000609
+categorical__self_employed_Yes,0.000449,-0.000703,0.000574,0.000587
+categorical__education_Graduate,0.000319,0.0,0.0,0.000618
+categorical__education_Not Graduate,0.000288,0.0,0.0,0.000546

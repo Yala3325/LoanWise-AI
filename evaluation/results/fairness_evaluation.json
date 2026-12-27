@@ -1,0 +1,36 @@
+{
+  "evaluated_dataset": "dataset/splits_v2/original_test.csv (n=854)",
+  "missing_demographic_fields_noted": [
+    "gender",
+    "age",
+    "marital_status",
+    "region/caste (absent from Kaggle schema)"
+  ],
+  "attribute_summaries": {
+    "education": {
+      "demographic_parity_difference": 0.039226,
+      "demographic_parity_ratio": 0.939171,
+      "equal_opportunity_difference": 0.0,
+      "equalized_odds_difference": 0.00707
+    },
+    "self_employed": {
+      "demographic_parity_difference": 0.00998,
+      "demographic_parity_ratio": 0.984169,
+      "equal_opportunity_difference": 0.0,
+      "equalized_odds_difference": 0.017647
+    },
+    "income_group": {
+      "demographic_parity_difference": 0.089781,
+      "demographic_parity_ratio": 0.870689,
+      "equal_opportunity_difference": 0.0,
+      "equalized_odds_difference": 0.032787
+    },
+    "asset_ownership_group": {
+      "demographic_parity_difference": 0.026064,
+      "demographic_parity_ratio": 0.959315,
+      "equal_opportunity_difference": 0.0,
+      "equalized_odds_difference": 0.058824
+    }
+  },
+  "deployed_report_matches_independent_eval": true
+}

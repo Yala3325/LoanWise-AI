@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   RefreshCw,
@@ -12,7 +12,7 @@ import { getAdminUsers, updateUserRole, updateUserStatus } from '@/api';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/useAuth';
 
 export default function AdminUsersPage() {
   const { user: currentUser } = useAuth();
@@ -21,7 +21,7 @@ export default function AdminUsersPage() {
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
 
-  const loadUsers = async () => {
+  const loadUsers = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -35,10 +35,29 @@ export default function AdminUsersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadUsers();
+    let active = true;
+    getAdminUsers()
+      .then((data) => {
+        if (!active) return;
+        setUsers(Array.isArray(data) ? data : []);
+        setError('');
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err.response?.data?.detail ||
+            'Unable to load user directory. Administrator permissions are required.'
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleToggleRole = async (targetUser) => {

@@ -1,0 +1,8 @@
+operation,n,min_ms,max_ms,mean_ms,median_ms,p95_ms,p99_ms
+Backend Cold Import,1,2448.63,2448.63,2448.63,2448.63,2448.63,2448.63
+Model Bundle Warm Load,1,88.7,88.7,88.7,88.7,88.7,88.7
+Single Prediction + Preprocessing,30,42.31,57.95,45.85,44.94,54.46,56.99
+Explainability (SHAP + LIME + Sensitivity),5,271.11,323.91,290.88,282.53,318.35,323.91
+Recommendation + Counterfactuals,20,200.79,244.17,213.05,208.93,226.45,240.63
+What-If Simulation,20,50.57,65.17,54.5,52.4,63.27,64.79
+Concurrent /demo/explain (4 workers x 8),8,1476.49,2375.55,2080.01,2128.64,2367.43,2375.55

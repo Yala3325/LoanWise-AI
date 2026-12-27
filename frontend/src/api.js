@@ -84,6 +84,7 @@ const AUTH_SKIP_REFRESH_PATHS = [
   '/auth/login',
   '/auth/register',
   '/auth/refresh',
+  '/auth/session',
   '/auth/forgot-password',
   '/auth/reset-password',
   '/auth/csrf',
@@ -204,6 +205,11 @@ export const logoutUser = async () => {
   }
 };
 
+export const getSessionStatus = async () => {
+  const response = await api.get('/auth/session');
+  return response.data;
+};
+
 export const getCurrentUser = async () => {
   const response = await api.get('/auth/me');
   return response.data;
@@ -235,6 +241,30 @@ export const updateUserRole = async (userId, role) => {
 
 export const updateUserStatus = async (userId, is_active) => {
   const response = await api.patch(`/admin/users/${userId}/status`, { is_active });
+  return response.data;
+};
+
+export const getAdminModelPerformance = async () => {
+  const response = await api.get('/admin/model-performance');
+  return response.data;
+};
+
+// ==========================================
+// GUEST DEMO MODE ENDPOINTS (NO DB WRITE)
+// ==========================================
+
+export const getDemoProfiles = async () => {
+  const response = await api.get('/demo/profiles');
+  return response.data;
+};
+
+export const demoExplainLoan = async (data) => {
+  const response = await api.post('/demo/explain', data);
+  return response.data;
+};
+
+export const demoSimulateLoanScenario = async (original, simulated) => {
+  const response = await api.post('/demo/simulate', { original, simulated });
   return response.data;
 };
 
