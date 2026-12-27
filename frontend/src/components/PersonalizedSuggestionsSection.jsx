@@ -55,6 +55,8 @@ export default function PersonalizedSuggestionsSection({
   result,
   originalPayload,
   activeConfig,
+  simChartRef = null,
+  onSimulationChange = null,
 }) {
   const analysis = result?.personalized_analysis;
   const analysisError = result?.personalized_analysis_error;
@@ -90,6 +92,9 @@ export default function PersonalizedSuggestionsSection({
       };
       const response = await simulateLoanScenario(originalPayload, simulatedPayload);
       setSimResult(response);
+      if (typeof onSimulationChange === 'function') {
+        onSimulationChange(response);
+      }
     } catch (err) {
       const parsed = parseApiError(err);
       setSimError(parsed.bannerMessage || 'Unable to run What-If simulation right now.');
@@ -105,6 +110,9 @@ export default function PersonalizedSuggestionsSection({
     setSimLoanTerm(Number(originalPayload.loan_term));
     setSimResult(null);
     setSimError('');
+    if (typeof onSimulationChange === 'function') {
+      onSimulationChange(null);
+    }
   };
 
   const handleApplyScenario = (scenario) => {
@@ -690,7 +698,10 @@ export default function PersonalizedSuggestionsSection({
             )}
           </div>
 
-          <div className="rounded-xl border border-[#F3E4D5] bg-[#FFFCF8] p-4 lg:col-span-3">
+          <div
+            ref={simChartRef}
+            className="rounded-xl border border-[#F3E4D5] bg-[#FFFCF8] p-4 lg:col-span-3"
+          >
             <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#555555]">
               Original vs Simulated Comparison Chart (%)
             </h4>

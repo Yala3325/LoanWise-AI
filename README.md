@@ -99,6 +99,10 @@ Standalone endpoints:
 - `POST /recommend` — Returns SHAP-backed personalized recommendations without persisting a prediction history record.
 - `POST /simulate` — Evaluates `{"original": LoanApplication, "simulated": LoanApplication}` against the active model without persisting history.
 
+### Downloadable PDF Assessment Report
+- Client-side multi-page A4 PDF generation via `jsPDF` and `jsPDF-AutoTable` (`frontend/src/utils/generateLoanReport.js`, `frontend/src/components/DownloadReport.jsx`, and `frontend/src/utils/chartExport.js`).
+- Embeds Unicode `DejaVuSans` fonts supporting the `₹` symbol (`frontend/src/assets/fonts/dejavuFonts.js`), Indian numbering format, dark-blue/white banking styling, exported Recharts/vector SHAP & simulation charts, and filename `LoanWise-XAI_Report_[ReportID]_[Date].pdf`.
+
 ---
 
 ## Error Handling & Decision Categories

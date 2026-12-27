@@ -1,6 +1,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { explainLoan, getValidationConfig } from './api';
+import { useAuth } from './context/AuthContext';
+import DownloadReport from './components/DownloadReport';
 import PersonalizedSuggestionsSection from './components/PersonalizedSuggestionsSection';
 import {
   LOAN_VALIDATION_CONFIG,
@@ -448,6 +450,7 @@ const generateRecommendations = (shapData = [], prediction) => {
 // ==========================================
 
 function NewApplication() {
+  const { user } = useAuth();
   const [activeConfig, setActiveConfig] = useState(LOAN_VALIDATION_CONFIG);
   const [trainingRanges, setTrainingRanges] = useState({});
   const [formData, setFormData] = useState(initialForm);
@@ -456,11 +459,14 @@ function NewApplication() {
   const [focusedField, setFocusedField] = useState(null);
   const [result, setResult] = useState(null);
   const [submittedPayload, setSubmittedPayload] = useState(null);
+  const [simulationResult, setSimulationResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errorInfo, setErrorInfo] = useState(null);
 
   const isSubmittingRef = useRef(false);
   const fieldRefs = useRef({});
+  const shapChartRef = useRef(null);
+  const simChartRef = useRef(null);
 
   // Synchronize runtime validation limits and training distribution ranges from backend
   useEffect(() => {
@@ -625,6 +631,7 @@ function NewApplication() {
       }
 
       setSubmittedPayload(loanData);
+      setSimulationResult(null);
       setResult(response);
     } catch (err) {
       const parsed = parseApiError(err);
@@ -663,6 +670,7 @@ function NewApplication() {
     setFocusedField(null);
     setResult(null);
     setSubmittedPayload(null);
+    setSimulationResult(null);
     setErrorInfo(null);
   };
 
@@ -1288,12 +1296,25 @@ function NewApplication() {
           {/* PERSONALIZED SUGGESTIONS & IMPROVEMENT ANALYSIS */}
 
           {submittedPayload && (
-            <PersonalizedSuggestionsSection
-              key={`${result.history_id ?? 'sim'}-${submittedPayload.cibil_score}-${submittedPayload.loan_amount}-${submittedPayload.loan_term}`}
-              result={result}
-              originalPayload={submittedPayload}
-              activeConfig={activeConfig}
-            />
+            <>
+              <PersonalizedSuggestionsSection
+                key={`${result.history_id ?? 'sim'}-${submittedPayload.cibil_score}-${submittedPayload.loan_amount}-${submittedPayload.loan_term}`}
+                result={result}
+                originalPayload={submittedPayload}
+                activeConfig={activeConfig}
+                simChartRef={simChartRef}
+                onSimulationChange={setSimulationResult}
+              />
+
+              <DownloadReport
+                result={result}
+                applicationData={submittedPayload}
+                user={user}
+                simulationResult={simulationResult}
+                shapChartRef={shapChartRef}
+                simChartRef={simChartRef}
+              />
+            </>
           )}
 
           {/* EXPLAINABLE AI */}
@@ -1398,6 +1419,7 @@ function NewApplication() {
               {shapChartData.length > 0 ? (
                 <>
                   <div
+                    ref={shapChartRef}
                     className="xai-chart-container"
                     style={{ height: `${shapChartHeight}px` }}
                   >
