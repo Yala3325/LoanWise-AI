@@ -16,17 +16,17 @@ REPORT_DIR = BASE_DIR / "reports"
 REGISTRY_PATH = MODEL_DIR / "registry.json"
 
 
-def promote_v2_if_valid(
+def promote_v3_if_valid(
     min_roc_auc: float = 0.95,
     min_f1: float = 0.93,
     max_brier: float = 0.08,
 ) -> Dict[str, Any]:
-    candidate_dir = MODEL_DIR / "v2_0_0"
+    candidate_dir = MODEL_DIR / "v3_0_0"
     meta_path = candidate_dir / "metadata.json"
     quality_path = REPORT_DIR / "dataset_quality_report.json"
 
     if not meta_path.exists() or not quality_path.exists():
-        raise FileNotFoundError("Candidate v2.0.0 metadata or dataset quality report missing.")
+        raise FileNotFoundError("Candidate v3.0.0 metadata or dataset quality report missing.")
 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     quality = json.loads(quality_path.read_text(encoding="utf-8"))
@@ -41,7 +41,7 @@ def promote_v2_if_valid(
     if test_metrics["brier_score"] > max_brier:
         raise RuntimeError(f"Promotion blocked: Test Brier {test_metrics['brier_score']} > {max_brier}.")
 
-    # Preserve legacy v1 rollback snapshot before promoting v2
+    # Preserve legacy v1 and v2 rollback snapshots before promoting v3
     legacy_backup_dir = MODEL_DIR / "v1_legacy"
     legacy_backup_dir.mkdir(parents=True, exist_ok=True)
     for fname in ["catboost.joblib", "preprocessor.joblib"]:
@@ -50,32 +50,56 @@ def promote_v2_if_valid(
         if src.exists() and not dst.exists():
             shutil.copy2(src, dst)
 
-    registry = {
-        "active_version": "v2.0.0",
-        "rollback_version": "v1.0.0",
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-        "versions": {
-            "v1.0.0": {
+    existing_versions: Dict[str, Any] = {}
+    if REGISTRY_PATH.exists():
+        try:
+            existing_versions = json.loads(
+                REGISTRY_PATH.read_text(encoding="utf-8")
+            ).get("versions", {})
+        except Exception:
+            existing_versions = {}
+
+    v2_entry = existing_versions.get("v2.0.0")
+    if v2_entry:
+        v2_entry["status"] = "rollback_standby"
+
+    versions: Dict[str, Any] = {
+        "v1.0.0": existing_versions.get(
+            "v1.0.0",
+            {
                 "path": "models/v1_legacy",
                 "model_name": "CatBoost (Legacy v1)",
                 "status": "rollback_standby",
             },
-            "v2.0.0": {
-                "path": "models/v2_0_0",
-                "model_name": meta["selected_model"],
-                "dataset_version": meta["dataset_version"],
-                "selected_regime": meta["selected_regime"],
-                "calibrated": meta["calibrated"],
-                "validation_metrics": meta["validation_metrics"],
-                "test_metrics": meta["test_metrics"],
-                "status": "active",
-            },
-        },
+        ),
+    }
+    if v2_entry:
+        versions["v2.0.0"] = v2_entry
+
+    versions["v3.0.0"] = {
+        "path": "models/v3_0_0",
+        "model_name": meta["selected_model"],
+        "dataset_version": meta["dataset_version"],
+        "selected_regime": meta["selected_regime"],
+        "calibrated": meta["calibrated"],
+        "validation_metrics": meta["validation_metrics"],
+        "test_metrics": meta["test_metrics"],
+        "status": "active",
+    }
+
+    registry = {
+        "active_version": "v3.0.0",
+        "rollback_version": "v2.0.0" if v2_entry else "v1.0.0",
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "versions": versions,
     }
 
     REGISTRY_PATH.write_text(json.dumps(registry, indent=2), encoding="utf-8")
-    print("Promoted Model v2.0.0 as active model; v1.0.0 preserved for rollback.")
+    print("Promoted Model v3.0.0 as active model; v2.0.0 and v1.0.0 preserved for rollback.")
     return registry
+
+
+promote_v2_if_valid = promote_v3_if_valid
 
 
 def rollback_to_v1() -> Dict[str, Any]:

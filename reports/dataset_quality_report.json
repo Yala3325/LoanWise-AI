@@ -22,15 +22,15 @@
     }
   },
   "correlation_similarity": {
-    "frobenius_norm_diff": 0.1342,
-    "mean_absolute_corr_diff": 0.0109
+    "frobenius_norm_diff": 0.1092,
+    "mean_absolute_corr_diff": 0.0094
   },
   "memorization_privacy_check": {
     "sampled_synthetic_rows": 5000,
     "exact_nearest_neighbor_matches": 0,
-    "min_scaled_distance": 0.113,
-    "p05_scaled_distance": 0.4705,
-    "median_scaled_distance": 0.9483
+    "min_scaled_distance": 0.0903,
+    "p05_scaled_distance": 0.4257,
+    "median_scaled_distance": 0.8487
   },
   "feature_similarity": {
     "no_of_dependents": {
@@ -38,72 +38,64 @@
       "synthetic_mean": 2.47,
       "real_std": 1.7,
       "synthetic_std": 1.7,
-      "ks_statistic": 0.0051,
+      "ks_statistic": 0.002,
       "ks_pvalue": 1.0
     },
     "income_annum": {
       "real_mean": 5040409.96,
-      "synthetic_mean": 5026781.83,
+      "synthetic_mean": 5046789.05,
       "real_std": 2798596.99,
-      "synthetic_std": 2787248.24,
-      "ks_statistic": 0.01,
-      "ks_pvalue": 0.9045
+      "synthetic_std": 2793265.17,
+      "ks_statistic": 0.0079,
+      "ks_pvalue": 0.9873
     },
     "loan_amount": {
       "real_mean": 15051449.49,
-      "synthetic_mean": 15000654.04,
+      "synthetic_mean": 15059905.75,
       "real_std": 8997538.72,
-      "synthetic_std": 8943213.89,
-      "ks_statistic": 0.0072,
-      "ks_pvalue": 0.9963
+      "synthetic_std": 8955450.02,
+      "ks_statistic": 0.0054,
+      "ks_pvalue": 1.0
     },
     "loan_term": {
       "real_mean": 10.86,
-      "synthetic_mean": 10.87,
+      "synthetic_mean": 10.85,
       "real_std": 5.72,
-      "synthetic_std": 5.72,
-      "ks_statistic": 0.0048,
-      "ks_pvalue": 1.0
+      "synthetic_std": 5.71,
+      "ks_statistic": 0.006,
+      "ks_pvalue": 0.9998
     },
     "cibil_score": {
       "real_mean": 598.22,
-      "synthetic_mean": 597.14,
+      "synthetic_mean": 597.01,
       "real_std": 172.67,
-      "synthetic_std": 172.41,
-      "ks_statistic": 0.0064,
-      "ks_pvalue": 0.9993
+      "synthetic_std": 172.6,
+      "ks_statistic": 0.0071,
+      "ks_pvalue": 0.9966
     },
     "residential_assets_value": {
       "real_mean": 7417364.57,
-      "synthetic_mean": 7402183.86,
+      "synthetic_mean": 7418203.41,
       "real_std": 6445136.41,
-      "synthetic_std": 6401287.86,
-      "ks_statistic": 0.0099,
-      "ks_pvalue": 0.9123
+      "synthetic_std": 6448200.58,
+      "ks_statistic": 0.0084,
+      "ks_pvalue": 0.9764
     },
     "commercial_assets_value": {
       "real_mean": 4958799.41,
-      "synthetic_mean": 4949228.97,
+      "synthetic_mean": 4971853.23,
       "real_std": 4345481.36,
-      "synthetic_std": 4298440.7,
-      "ks_statistic": 0.0118,
-      "ks_pvalue": 0.762
-    },
-    "luxury_assets_value": {
-      "real_mean": 15101815.52,
-      "synthetic_mean": 15074617.66,
-      "real_std": 9102226.32,
-      "synthetic_std": 9047080.92,
-      "ks_statistic": 0.0062,
-      "ks_pvalue": 0.9996
+      "synthetic_std": 4330974.9,
+      "ks_statistic": 0.0115,
+      "ks_pvalue": 0.7874
     },
     "bank_asset_value": {
       "real_mean": 4946764.28,
-      "synthetic_mean": 4927875.62,
+      "synthetic_mean": 4952124.82,
       "real_std": 3237725.31,
-      "synthetic_std": 3216667.58,
-      "ks_statistic": 0.0107,
-      "ks_pvalue": 0.8578
+      "synthetic_std": 3224842.93,
+      "ks_statistic": 0.0098,
+      "ks_pvalue": 0.9172
     }
   },
   "labeling_methodology_note": "Synthetic records were conditioned on original training strata using a Class-Conditional Gaussian Copula fitted exclusively on the 80% original training split (never touching the 20% original test set). Synthetic rows preserve statistical patterns from the original dataset and are explicitly tagged with source='synthetic'.",

@@ -63,7 +63,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 SPLIT_DIR = BASE_DIR / "dataset" / "splits_v2"
 SYNTHETIC_PATH = BASE_DIR / "dataset" / "synthetic" / "synthetic_loan_dataset.csv"
 REPORT_DIR = BASE_DIR / "reports"
-CANDIDATE_MODEL_DIR = BASE_DIR / "models" / "v2_0_0"
+CANDIDATE_MODEL_DIR = BASE_DIR / "models" / "v3_0_0"
 
 RANDOM_SEED = 42
 TARGET_MAP = {"Approved": 1, "Rejected": 0}
@@ -470,6 +470,39 @@ def run_training_and_evaluation() -> Dict[str, Any]:
             regime_test_probs.setdefault(label, {})[model_name] = test_prob
             test_metrics = compute_full_metrics(y_test, test_prob)
 
+            # Domain stress & OOD sanity check: extreme low-CIBIL high-leverage profiles must not be Approved
+            stress_df = pd.DataFrame(
+                [
+                    {
+                        "no_of_dependents": 4,
+                        "education": "Not Graduate",
+                        "self_employed": "Yes",
+                        "income_annum": 1200000,
+                        "loan_amount": 18000000,
+                        "loan_term": 20,
+                        "cibil_score": 340,
+                        "residential_assets_value": 500000,
+                        "commercial_assets_value": 0,
+                        "bank_asset_value": 100000,
+                    },
+                    {
+                        "no_of_dependents": 2,
+                        "education": "Not Graduate",
+                        "self_employed": "Yes",
+                        "income_annum": 60000,
+                        "loan_amount": 5000000,
+                        "loan_term": 20,
+                        "cibil_score": 320,
+                        "residential_assets_value": 0,
+                        "commercial_assets_value": 0,
+                        "bank_asset_value": 0,
+                    },
+                ]
+            )
+            X_stress = transform_to_dataframe(preprocessor, stress_df[RAW_FEATURE_COLUMNS])
+            stress_probs = final_model.predict_proba(X_stress)[:, 1]
+            ood_stress_passed = bool(np.all(stress_probs < 0.50))
+
             entry = {
                 "Dataset_Regime": label,
                 "Synthetic_Proportion": prop,
@@ -490,14 +523,19 @@ def run_training_and_evaluation() -> Dict[str, Any]:
                 "FPR": test_metrics["false_positive_rate"],
                 "FNR": test_metrics["false_negative_rate"],
                 "Brier_Score": test_metrics["brier_score"],
+                "CV_F1_Mean": cv_scores.get("cv_f1_mean"),
+                "CV_ROC_AUC_Mean": cv_scores.get("cv_roc_auc_mean"),
+                "CV_Brier_Mean": cv_scores.get("cv_brier_mean"),
+                "OOD_Stress_Passed": ood_stress_passed,
             }
             ablation_results.append(entry)
 
-            # Select best overall model strictly via validation generalization score
+            # Select best overall model strictly via validation generalization + OOD stress reliability
             val_rank_score = (
-                final_val_metrics["roc_auc"]
+                2.0 * final_val_metrics["roc_auc"]
                 + final_val_metrics["f1_score"]
-                - final_val_metrics["brier_score"]
+                - 2.0 * final_val_metrics["brier_score"]
+                + (1.0 if ood_stress_passed else -1.0)
             )
             if best_overall is None or val_rank_score > best_overall["val_rank_score"]:
                 best_overall = {
@@ -536,18 +574,26 @@ def run_training_and_evaluation() -> Dict[str, Any]:
     )
 
     # Compare baseline vs synthetic best to objectively answer whether synthetic data helped
-    orig_best_row = (
-        results_df[results_df["Dataset_Regime"] == "original_only"]
-        .sort_values(by=["ROC_AUC", "F1_Score"], ascending=False)
-        .iloc[0]
-        .to_dict()
-    )
+    orig_best_row = {
+        k: (None if isinstance(v, float) and np.isnan(v) else v)
+        for k, v in (
+            results_df[results_df["Dataset_Regime"] == "original_only"]
+            .sort_values(by=["ROC_AUC", "F1_Score"], ascending=False)
+            .iloc[0]
+            .to_dict()
+            .items()
+        )
+    }
     synth_rows = results_df[results_df["Synthetic_Proportion"] > 0]
-    synth_best_row = (
-        synth_rows.sort_values(by=["ROC_AUC", "F1_Score"], ascending=False)
-        .iloc[0]
-        .to_dict()
-    )
+    synth_best_row = {
+        k: (None if isinstance(v, float) and np.isnan(v) else v)
+        for k, v in (
+            synth_rows.sort_values(by=["ROC_AUC", "F1_Score"], ascending=False)
+            .iloc[0]
+            .to_dict()
+            .items()
+        )
+    }
     synthetic_improved = bool(
         (synth_best_row["ROC_AUC"] > orig_best_row["ROC_AUC"])
         or (
@@ -569,19 +615,22 @@ def run_training_and_evaluation() -> Dict[str, Any]:
     )
 
     training_summary = {
-        "model_version": "v2.0.0",
+        "model_version": "v3.0.0",
         "trained_at": datetime.now(timezone.utc).isoformat(),
-        "dataset_version": "combined_50k_v2",
+        "dataset_version": "combined_50k_v3_no_luxury",
         "lightgbm_available": LIGHTGBM_AVAILABLE,
         "selected_model": best_overall["model_name"],
         "selected_regime": best_overall["regime"],
         "calibrated": best_overall["calibrated"],
         "catboost_tuning": best_overall["catboost_params"],
+        "cv_scores": best_overall.get("cv_scores", {}),
         "validation_metrics": best_overall["val_metrics"],
         "test_metrics": best_overall["test_metrics"],
         "original_baseline_best": orig_best_row,
         "synthetic_augmented_best": synth_best_row,
         "synthetic_improved_generalization": synthetic_improved,
+        "raw_feature_count": len(RAW_FEATURE_COLUMNS),
+        "processed_feature_count": len(feature_names),
         "feature_names": feature_names,
     }
     (REPORT_DIR / "training_summary.json").write_text(

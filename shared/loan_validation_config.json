@@ -1,0 +1,186 @@
+{
+  "version": "1.0.0",
+  "currency": {
+    "code": "INR",
+    "symbol": "₹",
+    "locale": "en-IN",
+    "numbering_system": "indian"
+  },
+  "fields": {
+    "education": {
+      "label": "Education",
+      "type": "categorical",
+      "required": true,
+      "accepted_values": ["Graduate", "Not Graduate"],
+      "default": "Graduate",
+      "messages": {
+        "required": "Please select your education status.",
+        "invalid_choice": "Please select your education status."
+      }
+    },
+    "self_employed": {
+      "label": "Self Employed",
+      "type": "categorical",
+      "required": true,
+      "accepted_values": ["Yes", "No"],
+      "default": "No",
+      "messages": {
+        "required": "Please select your employment status.",
+        "invalid_choice": "Please select your employment status."
+      }
+    },
+    "no_of_dependents": {
+      "label": "Number of Dependents",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 10,
+      "allow_zero": true,
+      "is_currency": false,
+      "unit": "dependents",
+      "default": "0",
+      "hint": "Whole number from 0 to 10",
+      "messages": {
+        "required": "Number of dependents is required.",
+        "range": "Enter a whole number between {min} and {max}.",
+        "integer": "Number of dependents must be a whole number without decimals or scientific notation.",
+        "type": "Number of dependents must be a valid whole number."
+      }
+    },
+    "income_annum": {
+      "label": "Annual Income (₹)",
+      "type": "integer",
+      "required": true,
+      "min": 60000,
+      "max": 10000000,
+      "allow_zero": false,
+      "is_currency": true,
+      "unit": "INR",
+      "default": "5000000",
+      "hint": "Min {min_formatted} • Max {max_formatted}",
+      "messages": {
+        "required": "Annual income is required.",
+        "range": "Annual income must be between {min_formatted} and {max_formatted}.",
+        "integer": "Annual income must be a whole number without decimals or scientific notation.",
+        "type": "Annual income must be a valid whole number."
+      }
+    },
+    "loan_amount": {
+      "label": "Loan Amount (₹)",
+      "type": "integer",
+      "required": true,
+      "min": 10000,
+      "max": 50000000,
+      "allow_zero": false,
+      "is_currency": true,
+      "unit": "INR",
+      "default": "10000000",
+      "hint": "Min {min_formatted} • Max {max_formatted}",
+      "messages": {
+        "required": "Loan amount is required.",
+        "range": "Loan amount must be between {min_formatted} and {max_formatted}.",
+        "integer": "Loan amount must be a whole number without decimals or scientific notation.",
+        "type": "Loan amount must be a valid whole number."
+      }
+    },
+    "loan_term": {
+      "label": "Loan Term (Years)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 30,
+      "allow_zero": false,
+      "is_currency": false,
+      "unit": "years",
+      "default": "10",
+      "hint": "From {min} to {max} years",
+      "messages": {
+        "required": "Loan term is required.",
+        "range": "Loan term must be between {min} and {max} years.",
+        "integer": "Loan term must be a whole number without decimals or scientific notation.",
+        "type": "Loan term must be a valid whole number."
+      }
+    },
+    "cibil_score": {
+      "label": "CIBIL Score",
+      "type": "integer",
+      "required": true,
+      "min": 300,
+      "max": 900,
+      "allow_zero": false,
+      "is_currency": false,
+      "unit": "score",
+      "default": "750",
+      "hint": "Score between {min} and {max}",
+      "messages": {
+        "required": "CIBIL score is required.",
+        "range": "CIBIL score must be between {min} and {max}.",
+        "integer": "CIBIL score must be a whole number without decimals or scientific notation.",
+        "type": "CIBIL score must be a valid whole number."
+      }
+    },
+    "residential_assets_value": {
+      "label": "Residential Assets Value (₹)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 100000000,
+      "allow_zero": true,
+      "is_currency": true,
+      "unit": "INR",
+      "default": "5000000",
+      "hint": "Min {min_formatted} • Max {max_formatted}",
+      "messages": {
+        "required": "Residential assets value is required (enter 0 if none).",
+        "range": "Enter a valid non-negative residential asset value within the supported limit ({min_formatted} to {max_formatted}).",
+        "integer": "Residential assets value must be a whole number without decimals or scientific notation.",
+        "type": "Residential assets value must be a valid whole number."
+      }
+    },
+    "commercial_assets_value": {
+      "label": "Commercial Assets Value (₹)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 100000000,
+      "allow_zero": true,
+      "is_currency": true,
+      "unit": "INR",
+      "default": "2500000",
+      "hint": "Min {min_formatted} • Max {max_formatted}",
+      "messages": {
+        "required": "Commercial assets value is required (enter 0 if none).",
+        "range": "Enter a valid non-negative commercial asset value within the supported limit ({min_formatted} to {max_formatted}).",
+        "integer": "Commercial assets value must be a whole number without decimals or scientific notation.",
+        "type": "Commercial assets value must be a valid whole number."
+      }
+    },
+    "bank_asset_value": {
+      "label": "Bank Asset Value (₹)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 100000000,
+      "allow_zero": true,
+      "is_currency": true,
+      "unit": "INR",
+      "default": "3000000",
+      "hint": "Min {min_formatted} • Max {max_formatted}",
+      "messages": {
+        "required": "Bank asset value is required (enter 0 if none).",
+        "range": "Enter a valid non-negative bank asset value within the supported limit ({min_formatted} to {max_formatted}).",
+        "integer": "Bank asset value must be a whole number without decimals or scientific notation.",
+        "type": "Bank asset value must be a valid whole number."
+      }
+    }
+  },
+  "consistency_thresholds": {
+    "high_loan_to_income_ratio": 8.0,
+    "elevated_loan_to_income_ratio": 5.0,
+    "high_emi_to_income_ratio": 0.7,
+    "high_loan_to_assets_ratio": 2.0,
+    "high_loan_amount_threshold": 30000000,
+    "high_income_threshold": 9000000,
+    "assumed_annual_interest_rate": 0.095
+  }
+}

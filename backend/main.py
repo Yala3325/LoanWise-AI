@@ -1,24 +1,47 @@
 
 import json
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import joblib
 import pandas as pd
 
-from fastapi import FastAPI, HTTPException, Depends, Query
+from fastapi import FastAPI, HTTPException, Depends, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.auth.admin_router import router as admin_router
 from backend.auth.dependencies import get_current_user, require_csrf
 from backend.auth.router import router as auth_router
+from backend.auth.security import SlidingWindowRateLimiter
 from backend.config import settings
-from backend.explanation_service import explain_loan
+from backend.counterfactual_engine import simulate_what_if_scenario
+from backend.explanation_service import _BACKGROUND_DF, explain_loan
 from backend.ml.preprocessing import evaluate_prediction_reliability
 from backend.ml.registry import load_active_model_bundle
+from backend.recommendation_engine import build_personalized_analysis
 from backend.seed_admin import ensure_initial_admin
+from backend.validation import (
+    LoanApplication,
+    analyze_financial_consistency,
+    format_validation_errors,
+    get_validation_config_payload,
+)
+
+simulation_rate_limiter = SlidingWindowRateLimiter()
+
+
+class SimulationRequest(BaseModel):
+    """Strict request schema for What-If counterfactual simulation (no DB write)."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    original: LoanApplication
+    simulated: LoanApplication
 
 from backend.database import (
     PredictionHistory,
@@ -29,6 +52,13 @@ from backend.database import (
     get_db,
     IS_POSTGRESQL,
 )
+
+logger = logging.getLogger("loanwise.api")
+if not logger.handlers:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+    )
 
 
 # ==========================================
@@ -46,12 +76,24 @@ REPORT_DIR = BASE_DIR / "reports"
 # LOAD ACTIVE VERSIONED MODEL & PREPROCESSOR
 # ==========================================
 
-model, preprocessor, model_meta, reference_stats = load_active_model_bundle()
-ACTIVE_MODEL_NAME = model_meta.get("model_name", "CatBoost")
-ACTIVE_MODEL_VERSION = model_meta.get("version", "v1.0.0")
-ACTIVE_FEATURE_NAMES = model_meta.get("feature_names") or list(
-    preprocessor.get_feature_names_out()
-)
+try:
+    model, preprocessor, model_meta, reference_stats = load_active_model_bundle()
+    ACTIVE_MODEL_NAME = model_meta.get("model_name", "CatBoost")
+    ACTIVE_MODEL_VERSION = model_meta.get("version", "v1.0.0")
+    ACTIVE_FEATURE_NAMES = model_meta.get("feature_names") or list(
+        preprocessor.get_feature_names_out()
+    )
+    MODEL_AVAILABLE = True
+except Exception:
+    logger.exception("Failed to load active model bundle at startup.")
+    model = None
+    preprocessor = None
+    model_meta = {}
+    reference_stats = None
+    ACTIVE_MODEL_NAME = "Unavailable"
+    ACTIVE_MODEL_VERSION = "unavailable"
+    ACTIVE_FEATURE_NAMES = []
+    MODEL_AVAILABLE = False
 
 
 # ==========================================
@@ -76,6 +118,43 @@ app = FastAPI(
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def request_validation_exception_handler(
+    request: Request,
+    exc: RequestValidationError,
+):
+    payload = format_validation_errors(exc)
+    error_summary = [
+        {"field": item["field"], "code": item["error_code"]}
+        for item in payload.get("errors", [])
+    ]
+    logger.warning(
+        "Validation failure on %s %s: %s",
+        request.method,
+        request.url.path,
+        error_summary,
+    )
+    return JSONResponse(status_code=422, content=payload)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception(
+        "Unhandled server exception on %s %s",
+        request.method,
+        request.url.path,
+    )
+    message = "An unexpected error occurred while processing your request. Please try again later."
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error_code": "INTERNAL_SERVER_ERROR",
+            "message": message,
+            "detail": message,
+        },
+    )
+
+
 # ==========================================
 # CORS CONFIGURATION
 # ==========================================
@@ -93,51 +172,12 @@ app.include_router(admin_router)
 
 
 # ==========================================
-# LOAN APPLICATION INPUT MODEL
-# ==========================================
-
-class LoanApplication(BaseModel):
-
-    no_of_dependents: int = Field(ge=0, le=20)
-    education: str
-    self_employed: str
-    income_annum: float = Field(gt=0)
-    loan_amount: float = Field(gt=0)
-    loan_term: int = Field(gt=0)
-    cibil_score: int = Field(ge=300, le=900)
-    residential_assets_value: float = Field(ge=0)
-    commercial_assets_value: float = Field(ge=0)
-    luxury_assets_value: float = Field(ge=0)
-    bank_asset_value: float = Field(ge=0)
-
-
-# ==========================================
-# INPUT VALIDATION
-# ==========================================
-
-def validate_application(data):
-
-    if data["education"] not in [
-        "Graduate",
-        "Not Graduate"
-    ]:
-        raise HTTPException(
-            status_code=400,
-            detail="Education must be Graduate or Not Graduate"
-        )
-
-    if data["self_employed"] not in ["Yes", "No"]:
-        raise HTTPException(
-            status_code=400,
-            detail="Self-employed must be Yes or No"
-        )
-
-
-# ==========================================
 # DATA PREPROCESSING
 # ==========================================
 
 def prepare_input(data):
+    if preprocessor is None:
+        raise RuntimeError("Preprocessor is unavailable.")
 
     input_df = pd.DataFrame([data])
 
@@ -171,7 +211,8 @@ def save_prediction(data, prediction, probabilities, user_id=None):
             cibil_score=data["cibil_score"],
             residential_assets_value=data["residential_assets_value"],
             commercial_assets_value=data["commercial_assets_value"],
-            luxury_assets_value=data["luxury_assets_value"],
+            # Keep legacy non-null DB column compatible without using luxury assets in ML
+            luxury_assets_value=0.0,
             bank_asset_value=data["bank_asset_value"],
             prediction=(
                 "Approved" if prediction == 1 else "Rejected"
@@ -254,20 +295,109 @@ def home():
 
 
 # ==========================================
-# HEALTH CHECK ENDPOINT
+# HEALTH CHECK & VALIDATION CONFIG ENDPOINTS
 # ==========================================
 
 @app.get("/health")
 def health():
 
     return {
-        "status": "healthy",
+        "status": "healthy" if MODEL_AVAILABLE else "degraded",
         "model": ACTIVE_MODEL_NAME,
         "model_version": ACTIVE_MODEL_VERSION,
+        "model_available": MODEL_AVAILABLE,
         "database": (
             "PostgreSQL" if IS_POSTGRESQL else "SQLite"
         )
     }
+
+
+@app.get("/validation-config")
+def get_validation_config():
+
+    return get_validation_config_payload(reference_stats=reference_stats)
+
+
+def _run_loan_prediction(data: dict, user_id: int) -> tuple[dict, pd.DataFrame]:
+    """Execute preprocessing, ML prediction, consistency/OOD checks, and DB persistence."""
+    if not MODEL_AVAILABLE or model is None or preprocessor is None:
+        logger.error("Prediction attempted while model bundle is unavailable.")
+        raise HTTPException(
+            status_code=503,
+            detail="The loan prediction model is currently unavailable. Please try again later.",
+        )
+
+    try:
+        processed_df = prepare_input(data)
+    except Exception:
+        logger.exception("Preprocessing failed for user_id=%s", user_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to prepare application inputs for model evaluation.",
+        )
+
+    try:
+        probabilities = model.predict_proba(processed_df)[0]
+    except Exception:
+        logger.exception("Model inference failed for user_id=%s", user_id)
+        raise HTTPException(
+            status_code=500,
+            detail="The prediction model could not evaluate this application right now.",
+        )
+
+    prediction = 1 if float(probabilities[1]) >= 0.5 else 0
+
+    reliability = evaluate_prediction_reliability(
+        data,
+        float(probabilities[1]),
+        reference_stats=reference_stats,
+    )
+    consistency = analyze_financial_consistency(
+        data,
+        reference_stats=reference_stats,
+    )
+
+    try:
+        history_id = save_prediction(
+            data,
+            prediction,
+            probabilities,
+            user_id=user_id,
+        )
+    except SQLAlchemyError:
+        logger.exception("Database persistence failed for user_id=%s", user_id)
+        raise HTTPException(
+            status_code=503,
+            detail="Database service is temporarily unavailable. Your prediction could not be saved.",
+        )
+
+    response_payload = {
+        "prediction": (
+            "Approved" if prediction == 1 else "Rejected"
+        ),
+        "approval_probability": round(
+            float(probabilities[1]) * 100, 2
+        ),
+        "rejection_probability": round(
+            float(probabilities[0]) * 100, 2
+        ),
+        "model": ACTIVE_MODEL_NAME,
+        "model_version": ACTIVE_MODEL_VERSION,
+        "decision_status": reliability["decision_status"],
+        "requires_manual_review": reliability["requires_manual_review"],
+        "confidence_level": reliability["confidence_level"],
+        "review_reasons": reliability["review_reasons"],
+        "financial_warnings": consistency["financial_warnings"],
+        "model_reliability_warnings": consistency["model_reliability_warnings"],
+        "affordability_metrics": {
+            **reliability["affordability_metrics"],
+            **consistency["financial_metrics"],
+        },
+        "disclaimer": reliability["disclaimer"],
+        "history_id": history_id,
+        "message": "Prediction saved successfully",
+    }
+    return response_payload, processed_df
 
 
 # ==========================================
@@ -281,64 +411,9 @@ def predict_loan(
     current_user: User = Depends(get_current_user),
 ):
 
-    try:
-
-        data = application.model_dump()
-
-        validate_application(data)
-
-        processed_df = prepare_input(data)
-
-        probabilities = model.predict_proba(
-            processed_df
-        )[0]
-
-        prediction = 1 if float(probabilities[1]) >= 0.5 else 0
-
-        reliability = evaluate_prediction_reliability(
-            data,
-            float(probabilities[1]),
-            reference_stats=reference_stats,
-        )
-
-        history_id = save_prediction(
-            data,
-            prediction,
-            probabilities,
-            user_id=current_user.id,
-        )
-
-        return {
-            "prediction": (
-                "Approved" if prediction == 1 else "Rejected"
-            ),
-            "approval_probability": round(
-                float(probabilities[1]) * 100, 2
-            ),
-            "rejection_probability": round(
-                float(probabilities[0]) * 100, 2
-            ),
-            "model": ACTIVE_MODEL_NAME,
-            "model_version": ACTIVE_MODEL_VERSION,
-            "decision_status": reliability["decision_status"],
-            "requires_manual_review": reliability["requires_manual_review"],
-            "confidence_level": reliability["confidence_level"],
-            "review_reasons": reliability["review_reasons"],
-            "affordability_metrics": reliability["affordability_metrics"],
-            "disclaimer": reliability["disclaimer"],
-            "history_id": history_id,
-            "message": "Prediction saved successfully"
-        }
-
-    except HTTPException:
-        raise
-
-    except Exception as error:
-
-        raise HTTPException(
-            status_code=500,
-            detail=f"Prediction failed: {str(error)}"
-        )
+    data = application.model_dump()
+    response_payload, _ = _run_loan_prediction(data, current_user.id)
+    return response_payload
 
 
 # ==========================================
@@ -352,69 +427,175 @@ def explain_prediction(
     current_user: User = Depends(get_current_user),
 ):
 
+    data = application.model_dump()
+    response_payload, processed_df = _run_loan_prediction(data, current_user.id)
+
     try:
+        explanation = explain_loan(model, processed_df)
+        shap_ok = explanation.get("shap_available", True)
+        lime_ok = explanation.get("lime_available", True)
 
-        data = application.model_dump()
-
-        validate_application(data)
-
-        processed_df = prepare_input(data)
-
-        explanation = explain_loan(
-            model,
-            processed_df
+        if shap_ok and lime_ok:
+            explanation_status = "available"
+            explanation_error = None
+            message = "Prediction and explanation saved successfully"
+        else:
+            explanation_status = "partial"
+            explanation_error = (
+                explanation.get("partial_error")
+                or "Some explanation details could not be generated, but your prediction is valid."
+            )
+            message = "Prediction saved; partial explanation available"
+    except Exception:
+        logger.exception(
+            "Explanation generation failed for history_id=%s",
+            response_payload.get("history_id"),
         )
-
-        probabilities = model.predict_proba(
-            processed_df
-        )[0]
-
-        prediction = 1 if float(probabilities[1]) >= 0.5 else 0
-
-        reliability = evaluate_prediction_reliability(
-            data,
-            float(probabilities[1]),
-            reference_stats=reference_stats,
+        explanation_status = "unavailable"
+        explanation_error = (
+            "Explainable AI details (SHAP/LIME) are temporarily unavailable, "
+            "but the loan prediction completed successfully."
         )
-
-        history_id = save_prediction(
-            data,
-            prediction,
-            probabilities,
-            user_id=current_user.id,
-        )
-
-        return {
-            "prediction": (
-                "Approved" if prediction == 1 else "Rejected"
+        explanation = {
+            "shap_explanation": [],
+            "lime_explanation": [],
+            "shap_available": False,
+            "lime_available": False,
+            "explanation_note": (
+                "Explanation generation failed; the prediction result above remains valid."
             ),
-            "approval_probability": round(
-                float(probabilities[1]) * 100, 2
-            ),
-            "rejection_probability": round(
-                float(probabilities[0]) * 100, 2
-            ),
-            "model": ACTIVE_MODEL_NAME,
-            "model_version": ACTIVE_MODEL_VERSION,
-            "decision_status": reliability["decision_status"],
-            "requires_manual_review": reliability["requires_manual_review"],
-            "confidence_level": reliability["confidence_level"],
-            "review_reasons": reliability["review_reasons"],
-            "affordability_metrics": reliability["affordability_metrics"],
-            "disclaimer": reliability["disclaimer"],
-            "history_id": history_id,
-            "message": "Prediction and explanation saved successfully",
-            "explanation": explanation
         }
+        message = "Prediction saved; explanation temporarily unavailable"
 
-    except HTTPException:
-        raise
+    personalized_analysis = None
+    personalized_analysis_error = None
+    try:
+        personalized_analysis = build_personalized_analysis(
+            model=model,
+            prepare_input_fn=prepare_input,
+            raw_data=data,
+            processed_df=processed_df,
+            feature_names=ACTIVE_FEATURE_NAMES,
+            approval_probability=float(response_payload["approval_probability"]),
+            prediction=str(response_payload["prediction"]),
+            reference_stats=reference_stats,
+            background_df=_BACKGROUND_DF,
+        )
+    except Exception:
+        logger.exception(
+            "Personalized recommendation generation failed for history_id=%s",
+            response_payload.get("history_id"),
+        )
+        personalized_analysis_error = (
+            "Personalized suggestions are temporarily unavailable, "
+            "but the loan prediction completed successfully."
+        )
 
-    except Exception as error:
+    return {
+        **response_payload,
+        "message": message,
+        "explanation_status": explanation_status,
+        "explanation_error": explanation_error,
+        "explanation": explanation,
+        "personalized_analysis": personalized_analysis,
+        "personalized_analysis_error": personalized_analysis_error,
+    }
 
+
+# ==========================================
+# PERSONALIZED RECOMMENDATIONS ENDPOINT
+# ==========================================
+
+@app.post("/recommend")
+def recommend_improvements(
+    application: LoanApplication,
+    _: None = Depends(require_csrf),
+    current_user: User = Depends(get_current_user),
+):
+    """Generate personalized SHAP + counterfactual recommendations without DB persistence."""
+    if not MODEL_AVAILABLE or model is None or preprocessor is None:
+        raise HTTPException(
+            status_code=503,
+            detail="The loan prediction model is currently unavailable. Please try again later.",
+        )
+
+    data = application.model_dump()
+    try:
+        processed_df = prepare_input(data)
+        probs = model.predict_proba(processed_df)[0]
+    except Exception:
+        logger.exception("Recommendation inference failed for user_id=%s", current_user.id)
         raise HTTPException(
             status_code=500,
-            detail=f"Explanation failed: {str(error)}"
+            detail="Unable to evaluate personalized recommendations right now.",
+        )
+
+    approval_pct = round(float(probs[1]) * 100, 2)
+    prediction = "Approved" if float(probs[1]) >= 0.5 else "Rejected"
+
+    try:
+        return build_personalized_analysis(
+            model=model,
+            prepare_input_fn=prepare_input,
+            raw_data=data,
+            processed_df=processed_df,
+            feature_names=ACTIVE_FEATURE_NAMES,
+            approval_probability=approval_pct,
+            prediction=prediction,
+            reference_stats=reference_stats,
+            background_df=_BACKGROUND_DF,
+        )
+    except Exception:
+        logger.exception("Recommendation engine error for user_id=%s", current_user.id)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to generate personalized recommendations right now.",
+        )
+
+
+# ==========================================
+# INTERACTIVE WHAT-IF SIMULATION ENDPOINT
+# ==========================================
+
+@app.post("/simulate")
+def simulate_loan(
+    payload: SimulationRequest,
+    _: None = Depends(require_csrf),
+    current_user: User = Depends(get_current_user),
+):
+    """Run real What-If model simulation without creating prediction history records."""
+    if not MODEL_AVAILABLE or model is None or preprocessor is None:
+        raise HTTPException(
+            status_code=503,
+            detail="The loan prediction model is currently unavailable. Please try again later.",
+        )
+
+    allowed, retry_after = simulation_rate_limiter.check_and_consume(
+        key=f"sim:{current_user.id}",
+        limit=60,
+        window_seconds=60,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Too many simulation requests. Please wait {retry_after} seconds and try again.",
+        )
+
+    try:
+        return simulate_what_if_scenario(
+            model=model,
+            prepare_input_fn=prepare_input,
+            original_data=payload.original.model_dump(),
+            simulated_data=payload.simulated.model_dump(),
+            reference_stats=reference_stats,
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("What-If simulation failed for user_id=%s", current_user.id)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to run simulation right now. Please try again.",
         )
 
 
@@ -456,11 +637,18 @@ def get_prediction_history(
             ]
         }
 
-    except Exception as error:
+    except SQLAlchemyError:
+        logger.exception("Database error retrieving history for user_id=%s", current_user.id)
+        raise HTTPException(
+            status_code=503,
+            detail="Database service is temporarily unavailable while retrieving history.",
+        )
 
+    except Exception:
+        logger.exception("Unexpected error retrieving history for user_id=%s", current_user.id)
         raise HTTPException(
             status_code=500,
-            detail=f"Unable to retrieve history: {str(error)}"
+            detail="Unable to retrieve prediction history right now.",
         )
 
 
@@ -680,11 +868,18 @@ def analytics(
 
         }
 
-    except Exception as error:
+    except SQLAlchemyError:
+        logger.exception("Database error retrieving analytics for user_id=%s", current_user.id)
+        raise HTTPException(
+            status_code=503,
+            detail="Database service is temporarily unavailable while loading analytics.",
+        )
 
+    except Exception:
+        logger.exception("Analytics computation failed for user_id=%s", current_user.id)
         raise HTTPException(
             status_code=500,
-            detail=f"Analytics failed: {str(error)}"
+            detail="Unable to load dashboard analytics right now.",
         )
 
 
@@ -809,9 +1004,9 @@ def fairness_analysis(_: User = Depends(get_current_user)):
     except HTTPException:
         raise
 
-    except Exception as error:
-
+    except Exception:
+        logger.exception("Fairness analysis failed.")
         raise HTTPException(
             status_code=500,
-            detail=f"Fairness analysis failed: {str(error)}"
+            detail="Unable to load fairness analysis right now.",
         )

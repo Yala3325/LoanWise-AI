@@ -1,7 +1,7 @@
 {
-  "active_version": "v2.0.0",
-  "rollback_version": "v1.0.0",
-  "updated_at": "2026-12-18T12:00:39.238790+00:00",
+  "active_version": "v3.0.0",
+  "rollback_version": "v2.0.0",
+  "updated_at": "2026-12-27T06:22:10.893809+00:00",
   "versions": {
     "v1.0.0": {
       "path": "models/v1_legacy",
@@ -51,6 +51,58 @@
           [
             323,
             0
+          ],
+          [
+            0,
+            531
+          ]
+        ]
+      },
+      "status": "rollback_standby"
+    },
+    "v3.0.0": {
+      "path": "models/v3_0_0",
+      "model_name": "Random Forest",
+      "dataset_version": "combined_50k_v3_no_luxury",
+      "selected_regime": "original_only",
+      "calibrated": true,
+      "validation_metrics": {
+        "accuracy": 0.994143,
+        "precision": 0.992974,
+        "recall": 0.997647,
+        "f1_score": 0.995305,
+        "roc_auc": 0.998842,
+        "pr_auc": 0.999184,
+        "specificity": 0.988372,
+        "false_positive_rate": 0.011628,
+        "false_negative_rate": 0.002353,
+        "brier_score": 0.004744,
+        "confusion_matrix": [
+          [
+            255,
+            3
+          ],
+          [
+            1,
+            424
+          ]
+        ]
+      },
+      "test_metrics": {
+        "accuracy": 0.996487,
+        "precision": 0.994382,
+        "recall": 1.0,
+        "f1_score": 0.997183,
+        "roc_auc": 0.999918,
+        "pr_auc": 0.99995,
+        "specificity": 0.990712,
+        "false_positive_rate": 0.009288,
+        "false_negative_rate": 0.0,
+        "brier_score": 0.003287,
+        "confusion_matrix": [
+          [
+            320,
+            3
           ],
           [
             0,

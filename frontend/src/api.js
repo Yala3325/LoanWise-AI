@@ -248,6 +248,12 @@ export const checkBackend = async () => {
   return response.data;
 };
 
+// CENTRALIZED VALIDATION CONFIG & TRAINING RANGES
+export const getValidationConfig = async () => {
+  const response = await api.get('/validation-config');
+  return response.data;
+};
+
 // DASHBOARD ANALYTICS
 export const getAnalytics = async () => {
   const response = await api.get('/analytics');
@@ -263,6 +269,18 @@ export const predictLoan = async (data) => {
 // SHAP + LIME EXPLANATION
 export const explainLoan = async (data) => {
   const response = await api.post('/explain', data);
+  return response.data;
+};
+
+// PERSONALIZED RECOMMENDATIONS (NO DB WRITE)
+export const recommendLoan = async (data) => {
+  const response = await api.post('/recommend', data);
+  return response.data;
+};
+
+// INTERACTIVE WHAT-IF SIMULATION (NO DB WRITE)
+export const simulateLoanScenario = async (original, simulated) => {
+  const response = await api.post('/simulate', { original, simulated });
   return response.data;
 };
 

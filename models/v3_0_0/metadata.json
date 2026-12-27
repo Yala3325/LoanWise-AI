@@ -1,0 +1,134 @@
+{
+  "model_version": "v3.0.0",
+  "trained_at": "2026-12-27T06:22:08.776002+00:00",
+  "dataset_version": "combined_50k_v3_no_luxury",
+  "lightgbm_available": false,
+  "selected_model": "Random Forest",
+  "selected_regime": "original_only",
+  "calibrated": true,
+  "catboost_tuning": null,
+  "cv_scores": {
+    "cv_f1_mean": 0.995609,
+    "cv_f1_std": 0.003922,
+    "cv_roc_auc_mean": 0.999636,
+    "cv_brier_mean": 0.008965
+  },
+  "validation_metrics": {
+    "accuracy": 0.994143,
+    "precision": 0.992974,
+    "recall": 0.997647,
+    "f1_score": 0.995305,
+    "roc_auc": 0.998842,
+    "pr_auc": 0.999184,
+    "specificity": 0.988372,
+    "false_positive_rate": 0.011628,
+    "false_negative_rate": 0.002353,
+    "brier_score": 0.004744,
+    "confusion_matrix": [
+      [
+        255,
+        3
+      ],
+      [
+        1,
+        424
+      ]
+    ]
+  },
+  "test_metrics": {
+    "accuracy": 0.996487,
+    "precision": 0.994382,
+    "recall": 1.0,
+    "f1_score": 0.997183,
+    "roc_auc": 0.999918,
+    "pr_auc": 0.99995,
+    "specificity": 0.990712,
+    "false_positive_rate": 0.009288,
+    "false_negative_rate": 0.0,
+    "brier_score": 0.003287,
+    "confusion_matrix": [
+      [
+        320,
+        3
+      ],
+      [
+        0,
+        531
+      ]
+    ]
+  },
+  "original_baseline_best": {
+    "Dataset_Regime": "original_only",
+    "Synthetic_Proportion": 0.0,
+    "Train_Rows": 2732,
+    "Model": "XGBoost",
+    "Calibrated": false,
+    "Val_Accuracy": 0.992679,
+    "Val_F1": 0.994111,
+    "Val_ROC_AUC": 0.999818,
+    "Val_Brier": 0.004493,
+    "Accuracy": 0.997658,
+    "Precision": 0.996248,
+    "Recall": 1.0,
+    "F1_Score": 0.99812,
+    "ROC_AUC": 0.999918,
+    "PR_AUC": 0.99995,
+    "Specificity": 0.993808,
+    "FPR": 0.006192,
+    "FNR": 0.0,
+    "Brier_Score": 0.001759,
+    "CV_F1_Mean": 0.997362,
+    "CV_ROC_AUC_Mean": 0.999692,
+    "CV_Brier_Mean": 0.003033,
+    "OOD_Stress_Passed": false
+  },
+  "synthetic_augmented_best": {
+    "Dataset_Regime": "real_plus_25pct_synthetic",
+    "Synthetic_Proportion": 0.25,
+    "Train_Rows": 14165,
+    "Model": "XGBoost",
+    "Calibrated": true,
+    "Val_Accuracy": 0.979502,
+    "Val_F1": 0.983452,
+    "Val_ROC_AUC": 0.998048,
+    "Val_Brier": 0.015437,
+    "Accuracy": 0.985948,
+    "Precision": 0.988701,
+    "Recall": 0.988701,
+    "F1_Score": 0.988701,
+    "ROC_AUC": 0.998472,
+    "PR_AUC": 0.999021,
+    "Specificity": 0.981424,
+    "FPR": 0.018576,
+    "FNR": 0.011299,
+    "Brier_Score": 0.011235,
+    "CV_F1_Mean": null,
+    "CV_ROC_AUC_Mean": null,
+    "CV_Brier_Mean": null,
+    "OOD_Stress_Passed": true
+  },
+  "synthetic_improved_generalization": false,
+  "raw_feature_count": 10,
+  "processed_feature_count": 19,
+  "feature_names": [
+    "categorical__education_Graduate",
+    "categorical__education_Not Graduate",
+    "categorical__self_employed_No",
+    "categorical__self_employed_Yes",
+    "numeric__no_of_dependents",
+    "numeric__income_annum",
+    "numeric__loan_amount",
+    "numeric__loan_term",
+    "numeric__cibil_score",
+    "numeric__residential_assets_value",
+    "numeric__commercial_assets_value",
+    "numeric__bank_asset_value",
+    "numeric__total_assets",
+    "numeric__loan_to_income",
+    "numeric__loan_to_asset_ratio",
+    "numeric__income_per_person",
+    "numeric__estimated_annual_emi",
+    "numeric__emi_to_income",
+    "numeric__liquid_assets_to_loan"
+  ]
+}

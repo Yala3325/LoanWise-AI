@@ -43,7 +43,6 @@ FEATURE_COLUMNS = [
     "cibil_score",
     "residential_assets_value",
     "commercial_assets_value",
-    "luxury_assets_value",
     "bank_asset_value",
 ]
 

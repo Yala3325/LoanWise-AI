@@ -263,7 +263,6 @@ def test_predictions_xai_and_user_isolation_and_admin_permissions():
         "cibil_score": 780,
         "residential_assets_value": 5000000,
         "commercial_assets_value": 2500000,
-        "luxury_assets_value": 5000000,
         "bank_asset_value": 3000000,
     }
 

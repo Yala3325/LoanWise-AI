@@ -30,7 +30,7 @@ from backend.ml.preprocessing import (
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 SPLIT_DIR = BASE_DIR / "dataset" / "splits_v2"
 SYNTHETIC_PATH = BASE_DIR / "dataset" / "synthetic" / "synthetic_loan_dataset.csv"
-CANDIDATE_MODEL_DIR = BASE_DIR / "models" / "v2_0_0"
+CANDIDATE_MODEL_DIR = BASE_DIR / "models" / "v3_0_0"
 REPORT_DIR = BASE_DIR / "reports"
 
 TARGET_MAP = {"Approved": 1, "Rejected": 0}

@@ -65,77 +65,91 @@ def explain_loan(model, transformed_data):
 
     base_estimator = unwrap_base_estimator(model)
 
-    try:
-        shap_explainer = shap.TreeExplainer(base_estimator)
-        shap_output = shap_explainer.shap_values(instance)
-        shap_values = extract_shap_values(shap_output)
-    except Exception:
-        # Fallback for linear/non-tree estimators if ever selected by validation
-        shap_explainer = shap.Explainer(
-            base_estimator.predict_proba,
-            _BACKGROUND_DF.iloc[:100],
-        )
-        shap_exp = shap_explainer(instance)
-        shap_values = extract_shap_values(shap_exp.values)
-
     shap_results = []
-    for feature, value, impact in zip(
-        FEATURE_NAMES,
-        instance.iloc[0].values,
-        shap_values,
-    ):
-        if impact > 0:
-            direction = "Supports Approval"
-        elif impact < 0:
-            direction = "Supports Rejection"
-        else:
-            direction = "Neutral"
+    shap_error = None
+    try:
+        try:
+            shap_explainer = shap.TreeExplainer(base_estimator)
+            shap_output = shap_explainer.shap_values(instance)
+            shap_values = extract_shap_values(shap_output)
+        except Exception:
+            # Fallback for linear/non-tree estimators if ever selected by validation
+            shap_explainer = shap.Explainer(
+                base_estimator.predict_proba,
+                _BACKGROUND_DF.iloc[:100],
+            )
+            shap_exp = shap_explainer(instance)
+            shap_values = extract_shap_values(shap_exp.values)
 
-        shap_results.append(
-            {
-                "feature": feature,
-                "feature_value": round(float(value), 4),
-                "shap_value": round(float(impact), 6),
-                "impact": direction,
-            }
+        for feature, value, impact in zip(
+            FEATURE_NAMES,
+            instance.iloc[0].values,
+            shap_values,
+        ):
+            if impact > 0:
+                direction = "Supports Approval"
+            elif impact < 0:
+                direction = "Supports Rejection"
+            else:
+                direction = "Neutral"
+
+            shap_results.append(
+                {
+                    "feature": feature,
+                    "feature_value": round(float(value), 4),
+                    "shap_value": round(float(impact), 6),
+                    "impact": direction,
+                }
+            )
+
+        shap_results.sort(
+            key=lambda item: abs(item["shap_value"]),
+            reverse=True,
         )
-
-    shap_results.sort(
-        key=lambda item: abs(item["shap_value"]),
-        reverse=True,
-    )
+    except Exception:
+        shap_error = "SHAP explanation could not be generated for this application."
 
     def predict_function(rows):
         input_dataframe = pd.DataFrame(rows, columns=FEATURE_NAMES)
         return model.predict_proba(input_dataframe)
 
-    lime_explanation = lime_explainer.explain_instance(
-        data_row=instance.iloc[0].values,
-        predict_fn=predict_function,
-        num_features=min(len(FEATURE_NAMES), 15),
-        num_samples=5000,
-    )
-
     lime_results = []
-    for feature, weight in lime_explanation.as_list(label=1):
-        if weight > 0:
-            direction = "Supports Approval"
-        elif weight < 0:
-            direction = "Supports Rejection"
-        else:
-            direction = "Neutral"
-
-        lime_results.append(
-            {
-                "feature_condition": feature,
-                "lime_weight": round(float(weight), 6),
-                "impact": direction,
-            }
+    lime_error = None
+    try:
+        lime_explanation = lime_explainer.explain_instance(
+            data_row=instance.iloc[0].values,
+            predict_fn=predict_function,
+            num_features=min(len(FEATURE_NAMES), 15),
+            num_samples=5000,
         )
+
+        for feature, weight in lime_explanation.as_list(label=1):
+            if weight > 0:
+                direction = "Supports Approval"
+            elif weight < 0:
+                direction = "Supports Rejection"
+            else:
+                direction = "Neutral"
+
+            lime_results.append(
+                {
+                    "feature_condition": feature,
+                    "lime_weight": round(float(weight), 6),
+                    "impact": direction,
+                }
+            )
+    except Exception:
+        lime_error = "LIME explanation could not be generated for this application."
+
+    if shap_error and lime_error:
+        raise RuntimeError("Both SHAP and LIME explanations failed.")
 
     return {
         "shap_explanation": shap_results[:10],
         "lime_explanation": lime_results,
+        "shap_available": shap_error is None,
+        "lime_available": lime_error is None,
+        "partial_error": shap_error or lime_error,
         "explanation_note": (
             "Positive SHAP values indicate contributions toward the Approved class, "
             "while negative values indicate contributions toward the Rejected class. "

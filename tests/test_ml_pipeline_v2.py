@@ -60,7 +60,6 @@ def test_unified_preprocessing_handles_negative_assets_and_ratios():
                 "cibil_score": 760,
                 "residential_assets_value": -100000,  # Corrupted negative asset in raw CSV
                 "commercial_assets_value": 1000000,
-                "luxury_assets_value": 2000000,
                 "bank_asset_value": 1500000,
             }
         ]
@@ -73,8 +72,11 @@ def test_unified_preprocessing_handles_negative_assets_and_ratios():
     df_out = pd.DataFrame(out, columns=names)
 
     assert df_out["numeric__residential_assets_value"].iloc[0] == 0.0
-    assert df_out["numeric__total_assets"].iloc[0] == 4500000.0
+    assert df_out["numeric__total_assets"].iloc[0] == 2500000.0
     assert df_out["numeric__loan_to_income"].iloc[0] == pytest.approx(2.0)
+    assert df_out["numeric__loan_to_asset_ratio"].iloc[0] == pytest.approx(4.8)
+    assert df_out["numeric__income_per_person"].iloc[0] == pytest.approx(2000000.0)
+    assert all("luxury" not in name for name in names)
     assert df_out["categorical__education_Graduate"].iloc[0] == 1.0
     assert df_out["categorical__self_employed_No"].iloc[0] == 1.0
 
@@ -88,7 +90,6 @@ def test_reliability_flags_borderline_and_extreme_applications():
             "cibil_score": 600,
             "residential_assets_value": 0,
             "commercial_assets_value": 0,
-            "luxury_assets_value": 0,
             "bank_asset_value": 0,
         },
         approval_prob=0.52,
@@ -105,7 +106,6 @@ def test_reliability_flags_borderline_and_extreme_applications():
             "cibil_score": 810,
             "residential_assets_value": 8000000,
             "commercial_assets_value": 2000000,
-            "luxury_assets_value": 4000000,
             "bank_asset_value": 3000000,
         },
         approval_prob=0.96,
@@ -119,7 +119,10 @@ def test_active_model_bundle_loads_cleanly():
     model, preprocessor, meta, _ = load_active_model_bundle()
     assert model is not None
     assert preprocessor is not None
-    assert meta["version"] in {"v1.0.0", "v2.0.0"}
+    assert meta["version"] in {"v1.0.0", "v2.0.0", "v3.0.0"}
+    assert all("luxury" not in f for f in meta["feature_names"])
+    assert (BASE_DIR / "models" / "v2_0_0" / "model.joblib").exists()
+    assert (BASE_DIR / "models" / "v1_legacy" / "catboost.joblib").exists()
 
 
 def test_dataset_50k_artifacts_if_generated():
@@ -151,7 +154,6 @@ def test_prediction_scenarios_via_api():
                 "cibil_score": 820,
                 "residential_assets_value": 9000000,
                 "commercial_assets_value": 3000000,
-                "luxury_assets_value": 6000000,
                 "bank_asset_value": 4000000,
             },
             "Approved",
@@ -168,7 +170,6 @@ def test_prediction_scenarios_via_api():
                 "cibil_score": 340,
                 "residential_assets_value": 500000,
                 "commercial_assets_value": 0,
-                "luxury_assets_value": 300000,
                 "bank_asset_value": 100000,
             },
             "Rejected",
@@ -185,7 +186,6 @@ def test_prediction_scenarios_via_api():
                 "cibil_score": 750,
                 "residential_assets_value": 5000000,
                 "commercial_assets_value": 2500000,
-                "luxury_assets_value": 5000000,
                 "bank_asset_value": 3000000,
             },
             "Approved",

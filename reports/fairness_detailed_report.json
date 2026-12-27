@@ -2,23 +2,23 @@
   "original_test_fairness": {
     "education": {
       "source": "original",
-      "demographic_parity_difference": 0.036901,
-      "equalized_odds_difference": 0.0,
+      "demographic_parity_difference": 0.039226,
+      "equalized_odds_difference": 0.00707,
       "group_differences": {
-        "accuracy": 0.0,
-        "selection_rate": 0.036901,
-        "false_positive_rate": 0.0,
+        "accuracy": 0.002325,
+        "selection_rate": 0.039226,
+        "false_positive_rate": 0.00707,
         "false_negative_rate": 0.0
       }
     },
     "self_employed": {
       "source": "original",
-      "demographic_parity_difference": 0.016798,
-      "equalized_odds_difference": 0.0,
+      "demographic_parity_difference": 0.00998,
+      "equalized_odds_difference": 0.017647,
       "group_differences": {
-        "accuracy": 0.0,
-        "selection_rate": 0.016798,
-        "false_positive_rate": 0.0,
+        "accuracy": 0.006818,
+        "selection_rate": 0.00998,
+        "false_positive_rate": 0.017647,
         "false_negative_rate": 0.0
       }
     }
@@ -26,24 +26,24 @@
   "synthetic_sample_fairness": {
     "education": {
       "source": "synthetic",
-      "demographic_parity_difference": 0.010771,
-      "equalized_odds_difference": 0.014345,
+      "demographic_parity_difference": 0.030456,
+      "equalized_odds_difference": 0.017302,
       "group_differences": {
-        "accuracy": 0.005473,
-        "selection_rate": 0.010771,
-        "false_positive_rate": 0.010362,
-        "false_negative_rate": 0.014345
+        "accuracy": 0.01586,
+        "selection_rate": 0.030456,
+        "false_positive_rate": 0.013677,
+        "false_negative_rate": 0.017302
       }
     },
     "self_employed": {
       "source": "synthetic",
-      "demographic_parity_difference": 0.005244,
-      "equalized_odds_difference": 0.005038,
+      "demographic_parity_difference": 0.003664,
+      "equalized_odds_difference": 0.002345,
       "group_differences": {
-        "accuracy": 0.004684,
-        "selection_rate": 0.005244,
-        "false_positive_rate": 0.004237,
-        "false_negative_rate": 0.005038
+        "accuracy": 0.001565,
+        "selection_rate": 0.003664,
+        "false_positive_rate": 0.002345,
+        "false_negative_rate": 0.00112
       }
     }
   },

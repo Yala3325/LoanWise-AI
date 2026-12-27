@@ -93,7 +93,7 @@ def _set_auth_cookies(
         key=settings.REFRESH_COOKIE_NAME,
         value=refresh_token,
         httponly=True,
-        path="/auth",
+        path="/",
         **refresh_kwargs,
     )
 
@@ -103,6 +103,7 @@ def _set_auth_cookies(
 def _clear_auth_cookies(response: Response) -> None:
     common = _cookie_common_kwargs()
     response.delete_cookie(key=settings.ACCESS_COOKIE_NAME, path="/", **common)
+    response.delete_cookie(key=settings.REFRESH_COOKIE_NAME, path="/", **common)
     response.delete_cookie(key=settings.REFRESH_COOKIE_NAME, path="/auth", **common)
     response.delete_cookie(key=settings.CSRF_COOKIE_NAME, path="/", **common)
 

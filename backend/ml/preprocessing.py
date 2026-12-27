@@ -27,7 +27,6 @@ RAW_NUMERIC_COLUMNS: List[str] = [
     "cibil_score",
     "residential_assets_value",
     "commercial_assets_value",
-    "luxury_assets_value",
     "bank_asset_value",
 ]
 
@@ -36,11 +35,11 @@ RAW_FEATURE_COLUMNS: List[str] = RAW_CATEGORICAL_COLUMNS + RAW_NUMERIC_COLUMNS
 ENGINEERED_NUMERIC_COLUMNS: List[str] = [
     "total_assets",
     "loan_to_income",
+    "loan_to_asset_ratio",
+    "income_per_person",
     "estimated_annual_emi",
     "emi_to_income",
-    "assets_to_loan",
     "liquid_assets_to_loan",
-    "income_per_dependent",
 ]
 
 ALL_NUMERIC_COLUMNS: List[str] = RAW_NUMERIC_COLUMNS + ENGINEERED_NUMERIC_COLUMNS
@@ -48,7 +47,6 @@ ALL_NUMERIC_COLUMNS: List[str] = RAW_NUMERIC_COLUMNS + ENGINEERED_NUMERIC_COLUMN
 ASSET_COLUMNS: List[str] = [
     "residential_assets_value",
     "commercial_assets_value",
-    "luxury_assets_value",
     "bank_asset_value",
 ]
 
@@ -103,11 +101,10 @@ class LoanFeatureEngineer(BaseEstimator, TransformerMixin):
         df["income_annum"] = df["income_annum"].clip(lower=1.0)
         df["loan_amount"] = df["loan_amount"].clip(lower=1.0)
 
-        # Engineered affordability & collateral ratios
+        # Engineered affordability & collateral ratios (excluding luxury assets)
         total_assets = (
             df["residential_assets_value"].fillna(0.0)
             + df["commercial_assets_value"].fillna(0.0)
-            + df["luxury_assets_value"].fillna(0.0)
             + df["bank_asset_value"].fillna(0.0)
         )
 
@@ -125,16 +122,23 @@ class LoanFeatureEngineer(BaseEstimator, TransformerMixin):
         safe_income = np.maximum(df["income_annum"], 1.0)
         safe_loan = np.maximum(df["loan_amount"], 1.0)
 
+        # Safe Loan-to-Asset ratio: cap at 100.0 when total_assets == 0 to avoid ZeroDivisionError
+        loan_to_asset_ratio = np.where(
+            total_assets > 0.0,
+            np.minimum(safe_loan / np.maximum(total_assets, 1.0), 100.0),
+            100.0,
+        )
+
         df["total_assets"] = total_assets
         df["loan_to_income"] = safe_loan / safe_income
+        df["loan_to_asset_ratio"] = loan_to_asset_ratio
+        df["income_per_person"] = safe_income / (
+            1.0 + df["no_of_dependents"].fillna(0.0)
+        )
         df["estimated_annual_emi"] = estimated_annual_emi
         df["emi_to_income"] = estimated_annual_emi / safe_income
-        df["assets_to_loan"] = total_assets / safe_loan
         df["liquid_assets_to_loan"] = (
             df["bank_asset_value"].fillna(0.0) / safe_loan
-        )
-        df["income_per_dependent"] = safe_income / (
-            1.0 + df["no_of_dependents"].fillna(0.0)
         )
 
         return df[RAW_CATEGORICAL_COLUMNS + ALL_NUMERIC_COLUMNS]
@@ -209,6 +213,7 @@ def evaluate_prediction_reliability(
     total_assets = sum(float(raw_data.get(col, 0) or 0) for col in ASSET_COLUMNS)
 
     loan_to_income = loan_amount / max(income, 1.0)
+    loan_to_assets = (loan_amount / total_assets) if total_assets > 0 else None
     monthly_rate = 0.095 / 12.0
     n_months = max(loan_term, 1.0) * 12.0
     factor = (1.0 + monthly_rate) ** n_months
@@ -237,13 +242,27 @@ def evaluate_prediction_reliability(
             "Zero declared collateral/bank assets with loan exceeding annual income (outside typical training profile)."
         )
     if reference_stats:
-        inc_min = reference_stats.get("income_annum", {}).get("min")
-        inc_max = reference_stats.get("income_annum", {}).get("max")
-        if inc_min is not None and inc_max is not None:
-            if income < inc_min * 0.5 or income > inc_max * 1.5:
-                reasons.append(
-                    "Reported annual income falls outside the historical training distribution range."
-                )
+        for feat_key, feat_label in [
+            ("no_of_dependents", "Number of dependents"),
+            ("income_annum", "Reported annual income"),
+            ("loan_amount", "Requested loan amount"),
+            ("loan_term", "Loan term"),
+            ("cibil_score", "CIBIL score"),
+            ("residential_assets_value", "Residential assets value"),
+            ("commercial_assets_value", "Commercial assets value"),
+            ("bank_asset_value", "Bank asset value"),
+        ]:
+            stat = reference_stats.get(feat_key)
+            if not stat:
+                continue
+            f_min = stat.get("min")
+            f_max = stat.get("max")
+            val = float(raw_data.get(feat_key, 0) or 0)
+            if f_min is not None and f_max is not None:
+                if val < f_min or val > f_max:
+                    reasons.append(
+                        f"{feat_label} falls outside the historical training distribution range."
+                    )
 
     if cibil < 550 and approval_prob >= 0.50:
         reasons.append(
@@ -278,6 +297,10 @@ def evaluate_prediction_reliability(
             "loan_to_income": round(loan_to_income, 2),
             "emi_to_income": round(emi_to_income, 4),
             "total_assets": round(total_assets, 2),
+            "loan_to_assets": round(loan_to_assets, 2)
+            if loan_to_assets is not None
+            else None,
+            "estimated_annual_emi": round(annual_emi, 2),
         },
         "disclaimer": (
             "Decision support only — predictions and probabilities reflect historical "

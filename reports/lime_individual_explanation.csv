@@ -1,21 +1,20 @@
 Feature_Condition,LIME_Weight,Impact
-numeric__cibil_score > 747.00,0.4987126958862274,Supports Approval
-0.36 < numeric__emi_to_income <= 0.46,-0.07556561174934576,Supports Rejection
-3.00 < numeric__loan_to_income <= 3.48,0.0753161971812787,Supports Approval
-10.00 < numeric__loan_term <= 16.00,-0.031958211309490864,Supports Rejection
-numeric__income_annum > 7500000.00,-0.03192804085618526,Supports Rejection
-3700000.00 < numeric__commercial_assets_value <= 7600000.00,-0.029339301529672443,Supports Rejection
-0.00 < categorical__education_Graduate <= 1.00,-0.02244860653357903,Supports Rejection
-numeric__residential_assets_value > 11200000.00,0.01866491369535116,Supports Approval
-numeric__liquid_assets_to_loan <= 0.24,0.01687952626036074,Supports Approval
-numeric__loan_amount > 21400000.00,-0.016169862714527944,Supports Rejection
-numeric__total_assets > 46750000.00,0.015718297787975895,Supports Approval
-2.00 < numeric__no_of_dependents <= 4.00,0.010570777886756703,Supports Approval
-1.77 < numeric__assets_to_loan <= 2.15,-0.01030218830410566,Supports Rejection
-2346470.30 < numeric__estimated_annual_emi <= 3801720.02,0.009068230935448632,Supports Approval
-numeric__luxury_assets_value > 21700000.00,0.0053074532651026275,Supports Approval
-categorical__education_Not Graduate <= 0.00,-0.005209752861574018,Supports Rejection
-1460000.00 < numeric__income_per_dependent <= 2500000.00,0.004387411516338596,Supports Approval
-0.00 < categorical__self_employed_No <= 1.00,0.0042679379565118995,Supports Approval
-categorical__self_employed_Yes <= 0.00,-0.0029239361246593707,Supports Rejection
-2300000.00 < numeric__bank_asset_value <= 4500000.00,0.0029198295467973614,Supports Approval
+numeric__cibil_score > 747.00,0.5294460388873358,Supports Approval
+0.36 < numeric__emi_to_income <= 0.46,-0.05888693534179081,Supports Rejection
+3700000.00 < numeric__commercial_assets_value <= 7600000.00,-0.04409679069637353,Supports Rejection
+10.00 < numeric__loan_term <= 16.00,-0.03766820843708519,Supports Rejection
+categorical__education_Not Graduate <= 0.00,0.023321388317478528,Supports Approval
+2.00 < numeric__no_of_dependents <= 4.00,0.019998341665964144,Supports Approval
+numeric__liquid_assets_to_loan <= 0.24,0.018834054404095236,Supports Approval
+numeric__income_annum > 7500000.00,-0.01718603761166129,Supports Rejection
+2300000.00 < numeric__bank_asset_value <= 4500000.00,0.01684185970075064,Supports Approval
+0.00 < categorical__education_Graduate <= 1.00,-0.015446834833049495,Supports Rejection
+numeric__loan_amount > 21400000.00,-0.010785648776564032,Supports Rejection
+3.00 < numeric__loan_to_income <= 3.48,-0.008867175034771375,Supports Rejection
+0.00 < categorical__self_employed_No <= 1.00,0.007863041534877518,Supports Approval
+1460000.00 < numeric__income_per_person <= 2500000.00,0.006174275000491939,Supports Approval
+numeric__residential_assets_value > 11200000.00,0.005204436901982775,Supports Approval
+categorical__self_employed_Yes <= 0.00,-0.004669663124783305,Supports Rejection
+2346470.30 < numeric__estimated_annual_emi <= 3801720.02,0.0038199405832742912,Supports Approval
+0.87 < numeric__loan_to_asset_ratio <= 1.16,-0.0015907251526730553,Supports Rejection
+15400000.00 < numeric__total_assets <= 24800000.00,0.0009492919170475626,Supports Approval

@@ -1,6 +1,21 @@
 
-import { useState } from 'react';
-import { explainLoan } from './api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { explainLoan, getValidationConfig } from './api';
+import PersonalizedSuggestionsSection from './components/PersonalizedSuggestionsSection';
+import {
+  LOAN_VALIDATION_CONFIG,
+  NUMERIC_FIELD_ORDER,
+  buildLoanPayload,
+  evaluateFormWarnings,
+  formatIndianCurrency,
+  getFieldHint,
+  getInitialLoanForm,
+  isValidPredictionResponse,
+  normalizeCurrencyTypingInput,
+  parseApiError,
+  validateField,
+  validateLoanForm,
+} from './utils/loanValidation';
 
 import {
   ResponsiveContainer,
@@ -22,7 +37,8 @@ import {
   BrainCircuit,
   ShieldCheck,
   AlertCircle,
-  Lightbulb,
+  AlertTriangle,
+  RotateCcw,
 } from 'lucide-react';
 
 import './ExplainableAI.css';
@@ -31,35 +47,7 @@ import './ExplainableAI.css';
 // INITIAL FORM DATA
 // ==========================================
 
-const initialForm = {
-  no_of_dependents: '0',
-  education: 'Graduate',
-  self_employed: 'No',
-  income_annum: '5000000',
-  loan_amount: '10000000',
-  loan_term: '10',
-  cibil_score: '750',
-  residential_assets_value: '5000000',
-  commercial_assets_value: '2500000',
-  luxury_assets_value: '5000000',
-  bank_asset_value: '3000000',
-};
-
-// ==========================================
-// FORM FIELDS
-// ==========================================
-
-const numberFields = [
-  { name: 'no_of_dependents', label: 'Number of Dependents', min: 0, max: 20 },
-  { name: 'income_annum', label: 'Annual Income (₹)', min: 1 },
-  { name: 'loan_amount', label: 'Loan Amount (₹)', min: 1 },
-  { name: 'loan_term', label: 'Loan Term (Years)', min: 1, max: 30 },
-  { name: 'cibil_score', label: 'CIBIL Score', min: 300, max: 900 },
-  { name: 'residential_assets_value', label: 'Residential Assets Value (₹)', min: 0 },
-  { name: 'commercial_assets_value', label: 'Commercial Assets Value (₹)', min: 0 },
-  { name: 'luxury_assets_value', label: 'Luxury Assets Value (₹)', min: 0 },
-  { name: 'bank_asset_value', label: 'Bank Asset Value (₹)', min: 0 },
-];
+const initialForm = getInitialLoanForm(LOAN_VALIDATION_CONFIG);
 
 // ==========================================
 // FEATURE HELPERS
@@ -281,13 +269,33 @@ const getFeatureReason = (feature, impact) => {
       ? 'The declared commercial asset value contributed positively to the prediction.'
       : 'The declared commercial asset value contributed negatively to the prediction.',
 
-    luxury_assets_value: positive
-      ? 'The declared luxury asset value contributed positively to the prediction.'
-      : 'The declared luxury asset value contributed negatively to the prediction.',
-
     bank_asset_value: positive
       ? 'The declared bank asset value contributed positively to the prediction.'
       : 'The declared bank asset value contributed negatively to the prediction.',
+
+    total_assets: positive
+      ? 'Combined eligible collateral (residential, commercial, and bank assets) contributed positively to the prediction.'
+      : 'Combined eligible collateral (residential, commercial, and bank assets) contributed negatively to the prediction.',
+
+    loan_to_income: positive
+      ? 'The requested loan-to-annual-income ratio contributed positively to the prediction.'
+      : 'The requested loan-to-annual-income ratio contributed negatively to the prediction.',
+
+    loan_to_asset_ratio: positive
+      ? 'The loan-to-eligible-asset coverage ratio contributed positively to the prediction.'
+      : 'The loan-to-eligible-asset coverage ratio contributed negatively to the prediction.',
+
+    income_per_person: positive
+      ? 'The household income per person contributed positively to the prediction.'
+      : 'The household income per person contributed negatively to the prediction.',
+
+    emi_to_income: positive
+      ? 'The estimated EMI-to-income affordability ratio contributed positively to the prediction.'
+      : 'The estimated EMI-to-income affordability ratio contributed negatively to the prediction.',
+
+    liquid_assets_to_loan: positive
+      ? 'The liquid bank-assets-to-loan ratio contributed positively to the prediction.'
+      : 'The liquid bank-assets-to-loan ratio contributed negatively to the prediction.',
 
     no_of_dependents: positive
       ? 'This applicant information contributed positively to the model prediction.'
@@ -330,11 +338,20 @@ const getImprovementSuggestion = (feature) => {
     commercial_assets_value:
       'Check that commercial asset information is accurate and supported by valid ownership and valuation documents.',
 
-    luxury_assets_value:
-      'Ensure declared asset information is accurate and supported by appropriate documents.',
-
     bank_asset_value:
       'Check that bank asset declarations match your records and keep recent bank statements available for verification.',
+
+    total_assets:
+      'Ensure your residential, commercial, and bank asset records are accurately documented to support collateral coverage.',
+
+    loan_to_income:
+      'Consider adjusting the requested loan amount so it remains well-aligned with your annual income.',
+
+    loan_to_asset_ratio:
+      'Ensure declared residential, commercial, or bank collateral values are accurate or consider a smaller loan amount.',
+
+    emi_to_income:
+      'Compare repayment tenures or loan amounts with your lender so estimated monthly EMIs remain comfortably within your income.',
   };
 
   return suggestions[name] || null;
@@ -431,63 +448,222 @@ const generateRecommendations = (shapData = [], prediction) => {
 // ==========================================
 
 function NewApplication() {
+  const [activeConfig, setActiveConfig] = useState(LOAN_VALIDATION_CONFIG);
+  const [trainingRanges, setTrainingRanges] = useState({});
   const [formData, setFormData] = useState(initialForm);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [touchedFields, setTouchedFields] = useState({});
+  const [focusedField, setFocusedField] = useState(null);
   const [result, setResult] = useState(null);
+  const [submittedPayload, setSubmittedPayload] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [errorInfo, setErrorInfo] = useState(null);
+
+  const isSubmittingRef = useRef(false);
+  const fieldRefs = useRef({});
+
+  // Synchronize runtime validation limits and training distribution ranges from backend
+  useEffect(() => {
+    let active = true;
+    const syncConfig = async () => {
+      try {
+        const remote = await getValidationConfig();
+        if (!active || !remote || typeof remote !== 'object') return;
+        if (remote.fields && typeof remote.fields === 'object') {
+          setActiveConfig((prev) => ({
+            ...prev,
+            ...remote,
+            fields: { ...prev.fields, ...remote.fields },
+            consistency_thresholds: {
+              ...prev.consistency_thresholds,
+              ...(remote.consistency_thresholds || {}),
+            },
+          }));
+        }
+        if (remote.training_ranges && typeof remote.training_ranges === 'object') {
+          setTrainingRanges(remote.training_ranges);
+        }
+      } catch {
+        // Keep bundled centralized validation config when offline
+      }
+    };
+    syncConfig();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const liveWarnings = useMemo(
+    () => evaluateFormWarnings(formData, trainingRanges, activeConfig),
+    [formData, trainingRanges, activeConfig]
+  );
+
+  const focusAndScrollToField = useCallback((fieldName) => {
+    if (!fieldName) return;
+    const el = fieldRefs.current[fieldName];
+    if (el) {
+      if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (typeof el.focus === 'function') {
+        el.focus({ preventScroll: true });
+      }
+    }
+  }, []);
 
   // ========================================
-  // FORM HANDLER
+  // FORM HANDLERS
   // ========================================
 
   const handleChange = (event) => {
     const { name, value } = event.target;
+    const rule = activeConfig.fields[name];
+    const nextValue = rule?.is_currency
+      ? normalizeCurrencyTypingInput(value)
+      : value;
 
     setFormData((previous) => ({
       ...previous,
-      [name]: value,
+      [name]: nextValue,
     }));
+
+    setTouchedFields((previous) => ({
+      ...previous,
+      [name]: true,
+    }));
+
+    const validationMsg = validateField(name, nextValue, activeConfig);
+    setFieldErrors((previous) => {
+      if (!validationMsg) {
+        if (!(name in previous)) return previous;
+        const copy = { ...previous };
+        delete copy[name];
+        return copy;
+      }
+      return {
+        ...previous,
+        [name]: validationMsg,
+      };
+    });
+
+    if (errorInfo) {
+      setErrorInfo(null);
+    }
+  };
+
+  const handleBlur = (event) => {
+    const { name } = event.target;
+    setFocusedField((prev) => (prev === name ? null : prev));
+    setTouchedFields((previous) => ({
+      ...previous,
+      [name]: true,
+    }));
+
+    const validationMsg = validateField(name, formData[name], activeConfig);
+    setFieldErrors((previous) => {
+      if (!validationMsg) {
+        if (!(name in previous)) return previous;
+        const copy = { ...previous };
+        delete copy[name];
+        return copy;
+      }
+      return {
+        ...previous,
+        [name]: validationMsg,
+      };
+    });
+  };
+
+  const handleFocus = (name) => {
+    setFocusedField(name);
   };
 
   // ========================================
   // PREDICTION + SHAP + LIME
   // ========================================
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  const submitApplication = async () => {
+    if (isSubmittingRef.current || loading) {
+      return;
+    }
 
+    const validation = validateLoanForm(formData, activeConfig);
+    if (!validation.isValid) {
+      const allTouched = {};
+      Object.keys(activeConfig.fields).forEach((key) => {
+        allTouched[key] = true;
+      });
+      setTouchedFields(allTouched);
+      setFieldErrors(validation.errors);
+      setErrorInfo({
+        bannerTitle: 'Please Fix Highlighted Fields',
+        bannerMessage:
+          validation.errors[validation.firstInvalidField] ||
+          'One or more required fields contain invalid values.',
+        retryable: false,
+      });
+      focusAndScrollToField(validation.firstInvalidField);
+      return;
+    }
+
+    isSubmittingRef.current = true;
     setLoading(true);
-    setError('');
-    setResult(null);
+    setErrorInfo(null);
 
     try {
-      const loanData = {
-        no_of_dependents: Number(formData.no_of_dependents),
-        education: formData.education,
-        self_employed: formData.self_employed,
-        income_annum: Number(formData.income_annum),
-        loan_amount: Number(formData.loan_amount),
-        loan_term: Number(formData.loan_term),
-        cibil_score: Number(formData.cibil_score),
-        residential_assets_value: Number(formData.residential_assets_value),
-        commercial_assets_value: Number(formData.commercial_assets_value),
-        luxury_assets_value: Number(formData.luxury_assets_value),
-        bank_asset_value: Number(formData.bank_asset_value),
-      };
-
+      const loanData = buildLoanPayload(formData, activeConfig);
       const response = await explainLoan(loanData);
+
+      if (!isValidPredictionResponse(response)) {
+        setErrorInfo({
+          bannerTitle: 'Invalid Server Response',
+          bannerMessage:
+            'The server returned an unexpected response format. Your inputs are preserved—please retry.',
+          retryable: true,
+        });
+        return;
+      }
+
+      setSubmittedPayload(loanData);
       setResult(response);
     } catch (err) {
-      console.error('Prediction error:', err);
-
-      setError(
-        err.response?.data?.detail ||
-        err.message ||
-        'Unable to process the application. Please check the backend.'
-      );
+      const parsed = parseApiError(err);
+      if (Object.keys(parsed.fieldErrors).length > 0) {
+        setFieldErrors((prev) => ({ ...prev, ...parsed.fieldErrors }));
+        setTouchedFields((prev) => {
+          const updated = { ...prev };
+          Object.keys(parsed.fieldErrors).forEach((key) => {
+            updated[key] = true;
+          });
+          return updated;
+        });
+        const firstBackendField = Object.keys(parsed.fieldErrors)[0];
+        focusAndScrollToField(firstBackendField);
+      }
+      setErrorInfo({
+        bannerTitle: parsed.bannerTitle,
+        bannerMessage: parsed.bannerMessage,
+        retryable: parsed.retryable,
+      });
     } finally {
+      isSubmittingRef.current = false;
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    await submitApplication();
+  };
+
+  const handleReset = () => {
+    setFormData(getInitialLoanForm(activeConfig));
+    setFieldErrors({});
+    setTouchedFields({});
+    setFocusedField(null);
+    setResult(null);
+    setSubmittedPayload(null);
+    setErrorInfo(null);
   };
 
   // ========================================
@@ -603,78 +779,278 @@ function NewApplication() {
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="rounded-2xl border border-[#F3E4D5] bg-[#FFFCF8] p-6 shadow-sm"
       >
-        <div className="mb-6">
-          <h2 className="text-lg font-bold text-[#333333]">
-            Applicant Information
-          </h2>
-          <p className="mt-1 text-sm text-[#777777]">
-            Provide the applicant's financial and personal details.
-          </p>
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-[#333333]">
+              Applicant Information
+            </h2>
+            <p className="mt-1 text-sm text-[#777777]">
+              Provide the applicant's financial and personal details. Fields marked with{' '}
+              <span className="font-semibold text-red-600">*</span> are required.
+            </p>
+          </div>
+          <span className="rounded-full border border-[#F3E4D5] bg-[#FFF5EB] px-3 py-1 text-xs font-medium text-[#777777]">
+            Indian Rupee Formatting (₹)
+          </span>
         </div>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
 
+          {/* EDUCATION */}
           <div>
-            <label className="mb-2 block text-xs font-semibold text-[#333333]">
-              Education
+            <label
+              htmlFor="field-education"
+              className="mb-2 block text-xs font-semibold text-[#333333]"
+            >
+              {activeConfig.fields.education.label}{' '}
+              <span className="text-red-600" aria-hidden="true">*</span>
             </label>
 
             <select
+              id="field-education"
+              ref={(el) => {
+                fieldRefs.current.education = el;
+              }}
               name="education"
               value={formData.education}
               onChange={handleChange}
-              className="w-full rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]"
+              onBlur={handleBlur}
+              aria-required="true"
+              aria-invalid={Boolean(touchedFields.education && fieldErrors.education)}
+              aria-describedby={
+                touchedFields.education && fieldErrors.education
+                  ? 'error-education'
+                  : 'hint-education'
+              }
+              className={`w-full rounded-xl border bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition ${
+                touchedFields.education && fieldErrors.education
+                  ? 'border-red-500 ring-3 ring-red-100 focus:border-red-500 focus:ring-red-100'
+                  : 'border-[#F3E4D5] focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]'
+              }`}
             >
-              <option value="Graduate">Graduate</option>
-              <option value="Not Graduate">Not Graduate</option>
+              <option value="">Select education status</option>
+              {activeConfig.fields.education.accepted_values.map((optionValue) => (
+                <option key={optionValue} value={optionValue}>
+                  {optionValue}
+                </option>
+              ))}
             </select>
+
+            <p id="hint-education" className="mt-1.5 text-[11px] text-[#777777]">
+              Accepted: Graduate or Not Graduate
+            </p>
+
+            {touchedFields.education && fieldErrors.education && (
+              <p
+                id="error-education"
+                role="alert"
+                className="mt-1 text-xs font-medium text-red-600"
+              >
+                {fieldErrors.education}
+              </p>
+            )}
           </div>
 
+          {/* SELF EMPLOYED */}
           <div>
-            <label className="mb-2 block text-xs font-semibold text-[#333333]">
-              Self Employed
+            <label
+              htmlFor="field-self_employed"
+              className="mb-2 block text-xs font-semibold text-[#333333]"
+            >
+              {activeConfig.fields.self_employed.label}{' '}
+              <span className="text-red-600" aria-hidden="true">*</span>
             </label>
 
             <select
+              id="field-self_employed"
+              ref={(el) => {
+                fieldRefs.current.self_employed = el;
+              }}
               name="self_employed"
               value={formData.self_employed}
               onChange={handleChange}
-              className="w-full rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]"
+              onBlur={handleBlur}
+              aria-required="true"
+              aria-invalid={Boolean(touchedFields.self_employed && fieldErrors.self_employed)}
+              aria-describedby={
+                touchedFields.self_employed && fieldErrors.self_employed
+                  ? 'error-self_employed'
+                  : 'hint-self_employed'
+              }
+              className={`w-full rounded-xl border bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition ${
+                touchedFields.self_employed && fieldErrors.self_employed
+                  ? 'border-red-500 ring-3 ring-red-100 focus:border-red-500 focus:ring-red-100'
+                  : 'border-[#F3E4D5] focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]'
+              }`}
             >
-              <option value="No">No</option>
-              <option value="Yes">Yes</option>
+              <option value="">Select employment status</option>
+              {activeConfig.fields.self_employed.accepted_values.map((optionValue) => (
+                <option key={optionValue} value={optionValue}>
+                  {optionValue}
+                </option>
+              ))}
             </select>
+
+            <p id="hint-self_employed" className="mt-1.5 text-[11px] text-[#777777]">
+              Accepted: Yes or No
+            </p>
+
+            {touchedFields.self_employed && fieldErrors.self_employed && (
+              <p
+                id="error-self_employed"
+                role="alert"
+                className="mt-1 text-xs font-medium text-red-600"
+              >
+                {fieldErrors.self_employed}
+              </p>
+            )}
           </div>
 
-          {numberFields.map((field) => (
-            <div key={field.name}>
-              <label className="mb-2 block text-xs font-semibold text-[#333333]">
-                {field.label}
-              </label>
+          {/* NUMERICAL & CURRENCY FIELDS */}
+          {NUMERIC_FIELD_ORDER.map((fieldName) => {
+            const rule = activeConfig.fields[fieldName];
+            const rawVal = formData[fieldName] ?? '';
+            const fieldError = touchedFields[fieldName] ? fieldErrors[fieldName] : '';
+            const fieldWarning = !fieldError ? liveWarnings.fieldWarnings[fieldName] : '';
+            const isFocused = focusedField === fieldName;
+            const isCurrency = Boolean(rule.is_currency);
+            const hasValidInteger =
+              !validateField(fieldName, rawVal, activeConfig) && /^-?\d+$/.test(rawVal.trim());
 
-              <input
-                type="number"
-                name={field.name}
-                value={formData[field.name]}
-                onChange={handleChange}
-                min={field.min}
-                max={field.max}
-                step="any"
-                required
-                className="w-full rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]"
-              />
-            </div>
-          ))}
+            const displayValue =
+              isCurrency && !isFocused && hasValidInteger
+                ? formatIndianCurrency(rawVal)
+                : rawVal;
+
+            const hintText = getFieldHint(fieldName, activeConfig);
+            const describedBy = [
+              `hint-${fieldName}`,
+              fieldError ? `error-${fieldName}` : null,
+              fieldWarning ? `warning-${fieldName}` : null,
+            ]
+              .filter(Boolean)
+              .join(' ');
+
+            return (
+              <div key={fieldName}>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor={`field-${fieldName}`}
+                    className="block text-xs font-semibold text-[#333333]"
+                  >
+                    {rule.label}{' '}
+                    <span className="text-red-600" aria-hidden="true">*</span>
+                  </label>
+
+                  {isCurrency && isFocused && hasValidInteger && (
+                    <span className="text-[11px] font-semibold text-[#F4A261]">
+                      {formatIndianCurrency(rawVal)}
+                    </span>
+                  )}
+                </div>
+
+                <input
+                  id={`field-${fieldName}`}
+                  ref={(el) => {
+                    fieldRefs.current[fieldName] = el;
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  name={fieldName}
+                  value={displayValue}
+                  onFocus={() => handleFocus(fieldName)}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  aria-required="true"
+                  aria-invalid={Boolean(fieldError)}
+                  aria-describedby={describedBy}
+                  className={`w-full rounded-xl border bg-[#FFFFFF] px-3.5 py-3 text-sm text-[#333333] outline-none transition ${
+                    fieldError
+                      ? 'border-red-500 ring-3 ring-red-100 focus:border-red-500 focus:ring-red-100'
+                      : fieldWarning
+                        ? 'border-amber-500 focus:border-amber-500 focus:ring-3 focus:ring-amber-100'
+                        : 'border-[#F3E4D5] focus:border-[#F4A261] focus:ring-3 focus:ring-[#FCE8D5]'
+                  }`}
+                />
+
+                {hintText && (
+                  <p id={`hint-${fieldName}`} className="mt-1.5 text-[11px] text-[#777777]">
+                    {hintText}
+                  </p>
+                )}
+
+                {fieldError && (
+                  <p
+                    id={`error-${fieldName}`}
+                    role="alert"
+                    className="mt-1 text-xs font-medium text-red-600"
+                  >
+                    {fieldError}
+                  </p>
+                )}
+
+                {!fieldError && fieldWarning && (
+                  <p
+                    id={`warning-${fieldName}`}
+                    role="status"
+                    className="mt-1 flex items-start gap-1 text-xs font-medium text-amber-700"
+                  >
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{fieldWarning}</span>
+                  </p>
+                )}
+              </div>
+            );
+          })}
 
         </div>
+
+        {/* LIVE NON-BLOCKING CONSISTENCY & OOD ADVISORIES */}
+        {(liveWarnings.financialWarnings.length > 0 ||
+          liveWarnings.modelReliabilityWarnings.length > 0) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-6 rounded-xl border border-amber-300 bg-amber-50/80 p-4 text-xs text-[#333333]"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div className="space-y-2">
+                <p className="font-semibold text-amber-900">
+                  Pre-Submission Financial &amp; Model Range Advisories (Non-Blocking)
+                </p>
+                {liveWarnings.financialWarnings.length > 0 && (
+                  <ul className="list-disc space-y-1 pl-4 text-amber-900/90">
+                    {liveWarnings.financialWarnings.map((msg, idx) => (
+                      <li key={`fin-warn-${idx}`}>{msg}</li>
+                    ))}
+                  </ul>
+                )}
+                {liveWarnings.modelReliabilityWarnings.length > 0 && (
+                  <ul className="list-disc space-y-1 pl-4 text-amber-900/90">
+                    {liveWarnings.modelReliabilityWarnings.map((msg, idx) => (
+                      <li key={`ood-warn-${idx}`}>{msg}</li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-[11px] text-amber-800">
+                  These notices do not block submission or override the ML prediction.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
 
           <button
             type="submit"
             disabled={loading}
+            aria-busy={loading}
             className="flex items-center justify-center gap-2 rounded-xl bg-[#F4A261] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#EE944D] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? (
@@ -692,11 +1068,7 @@ function NewApplication() {
 
           <button
             type="button"
-            onClick={() => {
-              setFormData(initialForm);
-              setResult(null);
-              setError('');
-            }}
+            onClick={handleReset}
             disabled={loading}
             className="rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] px-6 py-3 text-sm font-medium text-[#333333] transition hover:bg-[#FFF5EB] hover:border-[#F4A261]"
           >
@@ -708,13 +1080,31 @@ function NewApplication() {
 
       {/* ERROR MESSAGE */}
 
-      {error && (
-        <div className="flex items-start gap-3 rounded-xl border border-[#F4A261] bg-[#FFF5EB] p-4 text-[#333333]">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#F4A261]" />
-          <div>
-            <p className="font-semibold">Prediction Failed</p>
-            <p className="mt-1 text-sm text-[#777777]">{error}</p>
+      {errorInfo && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-red-300 bg-red-50 p-4 text-[#333333]"
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <div>
+              <p className="font-semibold text-red-800">{errorInfo.bannerTitle}</p>
+              <p className="mt-1 text-sm text-red-700">{errorInfo.bannerMessage}</p>
+            </div>
           </div>
+
+          {errorInfo.retryable && (
+            <button
+              type="button"
+              onClick={submitApplication}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Retry Prediction
+            </button>
+          )}
         </div>
       )}
 
@@ -800,6 +1190,70 @@ function NewApplication() {
               </span>
             </div>
 
+            {result.affordability_metrics && (
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] p-3.5">
+                  <p className="text-[11px] font-medium text-[#777777]">Loan-to-Income Ratio</p>
+                  <p className="mt-1 text-base font-bold text-[#333333]">
+                    {result.affordability_metrics.loan_to_income ?? '—'}x
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] p-3.5">
+                  <p className="text-[11px] font-medium text-[#777777]">Total Declared Assets</p>
+                  <p className="mt-1 text-base font-bold text-[#333333]">
+                    {result.affordability_metrics.total_assets !== undefined
+                      ? formatIndianCurrency(Math.round(result.affordability_metrics.total_assets))
+                      : '—'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] p-3.5">
+                  <p className="text-[11px] font-medium text-[#777777]">Loan-to-Assets Ratio</p>
+                  <p className="mt-1 text-base font-bold text-[#333333]">
+                    {result.affordability_metrics.loan_to_assets !== null &&
+                    result.affordability_metrics.loan_to_assets !== undefined
+                      ? `${result.affordability_metrics.loan_to_assets}x`
+                      : 'N/A (₹0 assets)'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#F3E4D5] bg-[#FFFFFF] p-3.5">
+                  <p className="text-[11px] font-medium text-[#777777]">Est. EMI / Income</p>
+                  <p className="mt-1 text-base font-bold text-[#333333]">
+                    {result.affordability_metrics.emi_to_income !== undefined
+                      ? `${(Number(result.affordability_metrics.emi_to_income) * 100).toFixed(1)}%`
+                      : '—'}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {result.financial_warnings?.length > 0 && (
+              <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-[#333333]">
+                <p className="flex items-center gap-2 font-bold text-amber-900">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  Financial Consistency Warnings (Non-Blocking)
+                </p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-amber-900/90">
+                  {result.financial_warnings.map((warning, idx) => (
+                    <li key={`fin-res-${idx}`}>{warning}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {result.model_reliability_warnings?.length > 0 && (
+              <div className="mt-4 rounded-xl border border-[#F4A261] bg-[#FFF5EB] p-4 text-sm text-[#333333]">
+                <p className="flex items-center gap-2 font-bold text-[#333333]">
+                  <AlertCircle className="h-4 w-4 text-[#F4A261]" />
+                  Model Reliability Warning (Out-of-Training-Range Input)
+                </p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#777777]">
+                  {result.model_reliability_warnings.map((warning, idx) => (
+                    <li key={`rel-res-${idx}`}>{warning}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {(result.requires_manual_review || (result.review_reasons && result.review_reasons.length > 0)) && (
               <div className="mt-4 rounded-xl border border-[#F4A261] bg-[#FFF5EB] p-4 text-sm text-[#333333]">
                 <p className="font-bold">
@@ -817,6 +1271,30 @@ function NewApplication() {
               </div>
             )}
           </div>
+
+          {result.explanation_error && (
+            <div
+              role="status"
+              className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+            >
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+              <div>
+                <p className="font-semibold">Explainable AI Partial / Unavailable Notice</p>
+                <p className="mt-1 text-xs text-amber-800">{result.explanation_error}</p>
+              </div>
+            </div>
+          )}
+
+          {/* PERSONALIZED SUGGESTIONS & IMPROVEMENT ANALYSIS */}
+
+          {submittedPayload && (
+            <PersonalizedSuggestionsSection
+              key={`${result.history_id ?? 'sim'}-${submittedPayload.cibil_score}-${submittedPayload.loan_amount}-${submittedPayload.loan_term}`}
+              result={result}
+              originalPayload={submittedPayload}
+              activeConfig={activeConfig}
+            />
+          )}
 
           {/* EXPLAINABLE AI */}
 
@@ -1257,84 +1735,6 @@ function NewApplication() {
                   No significant feature contributions are available.
                 </p>
               )}
-            </div>
-
-            {/* IMPROVEMENT RECOMMENDATIONS */}
-
-            <div className="rounded-2xl border border-[#F3E4D5] bg-[#FFFFFF] p-6 shadow-sm">
-
-              <div className="mb-5 flex items-center gap-3">
-                <div className="rounded-xl bg-[#FCE8D5] p-3">
-                  <Lightbulb className="h-6 w-6 text-[#F4A261]" />
-                </div>
-
-                <div>
-                  <h3 className="text-xl font-bold text-[#333333]">
-                    {result.prediction === 'Rejected'
-                      ? 'Loan Improvement Suggestions'
-                      : 'Financial Improvement Suggestions'}
-                  </h3>
-
-                  <p className="text-sm text-[#777777]">
-                    Practical suggestions informed by the model's feature explanations.
-                  </p>
-                </div>
-              </div>
-
-              {result.prediction === 'Rejected' ? (
-                <div className="mb-5 rounded-xl border border-[#F3E4D5] bg-[#FFF5EB] p-4">
-                  <p className="font-semibold text-[#333333]">
-                    Your application received a rejection prediction.
-                  </p>
-
-                  <p className="mt-1 text-sm leading-6 text-[#777777]">
-                    Review the suggestions below and discuss the relevant
-                    eligibility requirements with your lender before
-                    considering another application.
-                  </p>
-                </div>
-              ) : (
-                <div className="mb-5 rounded-xl border border-[#F4A261]/50 bg-[#FCE8D5] p-4">
-                  <p className="font-semibold text-[#333333]">
-                    Your application received an approval prediction.
-                  </p>
-
-                  <p className="mt-1 text-sm leading-6 text-[#333333]">
-                    Maintain your financial records and repayment habits.
-                    The prediction is not a guarantee of actual bank approval.
-                  </p>
-                </div>
-              )}
-
-              <div className="space-y-4">
-                {recommendationData.suggestions.map((item, index) => (
-                  <div
-                    key={`${item.feature}-${index}`}
-                    className="flex items-start gap-3 rounded-xl border border-[#F3E4D5] bg-[#FFFCF8] p-4 transition hover:border-[#F4A261]"
-                  >
-                    <div className="mt-1 shrink-0 rounded-full bg-[#FCE8D5] p-2">
-                      <CheckCircle2 className="h-5 w-5 text-[#F4A261]" />
-                    </div>
-
-                    <div>
-                      <h4 className="font-semibold text-[#333333]">
-                        {item.title}
-                      </h4>
-
-                      <p className="mt-1 text-sm leading-6 text-[#777777]">
-                        {item.suggestion}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-5 rounded-xl border border-[#F3E4D5] bg-[#FFF5EB] p-4 text-sm leading-6 text-[#333333]">
-                <strong>Important:</strong> These are general financial
-                suggestions informed by model explanations. They do not
-                guarantee loan approval. Actual lending decisions depend
-                on lender policies, verification and other eligibility criteria.
-              </div>
             </div>
 
             {/* DISCLAIMER */}
